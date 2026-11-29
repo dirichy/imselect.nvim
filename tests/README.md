@@ -16,6 +16,22 @@ is changed. `syntax_latex.lua` needs a LaTeX parser; CI builds the pinned gramma
 `support/driver.lua` 中的模拟 driver，不依赖任何平台驱动，也不切换系统输入法。
 `syntax_latex.lua` 需要 LaTeX parser，CI 会构建固定版本。
 
+`restore_slow.lua` uses a test-only driver with random 200–800 ms query/write delays,
+while switching intents arrive every 5–25 ms. State writes take effect before their
+completion callbacks. It checks serialization, the final intent, and preservation
+of the original/manual input state through three request bursts. It never touches
+the system IME. The seed is printed on every run; failures also print the full event
+timeline. To replay the request plan and pseudorandom delays:
+
+`restore_slow.lua` 使用仅供测试的假 driver：查询／写入随机耗时 200–800 ms，
+切换请求每隔 5–25 ms 到来，写入先生效、之后才收到完成回调。
+通过三轮密集请求检查串行执行、最终意图，以及原始／手动输入状态的保留，不操作系统输入法。
+每次运行打印随机种子，失败时额外打印完整事件时间线。可固定种子重放请求计划和伪随机延迟：
+
+```sh
+IMSELECT_TEST_SEED=20261129 nvim --headless -u NONE -i NONE -l tests/restore_slow.lua
+```
+
 Each retained file has a distinct reason / 每个文件保留的理由：
 
 | Test | User scenario / 使用场景 |
@@ -28,6 +44,7 @@ Each retained file has a distinct reason / 每个文件保留的理由：
 | `restore.lua` | Overlapping requests, latest intent, manual changes and failure retry / 请求交错、最新意图、手动选择及失败重试 |
 | `driver_selection.lua` | Selecting a usable driver and respecting user overrides / 选择可用驱动并尊重用户配置 |
 | `inspector.lua` | Scoped overrides, removal and buffer closure collection / 三层覆盖、移除和 buffer 闭包回收 |
+| `restore_slow.lua` | Slow asynchronous driver with random delays and dense intent changes / 慢速异步假驱动、随机延迟与密集意图变化 |
 | `run.lua` | External commands fail, time out or finish asynchronously / 外部命令失败、超时和异步完成 |
 
 Removed adapter mocks that repeated command arguments, private protocol details,
@@ -83,6 +100,8 @@ The workflow logs/reports expose unavailable prerequisites as failures.
 Windows CI runs each driver in three fresh terminals and preserves every result;
 any failed attempt fails the job. These are repeated measurements, not retries that
 turn a failure into a pass.
+Neovim download, checksum verification, extraction, Chinese basic typing installation,
+and language configuration use separate Actions steps so each duration is visible.
 
 The `state.lua` JSON report keeps every observer result (stdout, stderr, exit
 status and duration), its test stage, outstanding operations, Neovim version/PID,
@@ -102,6 +121,8 @@ Windows/macOS 测试会改变前台输入法，应在专用测试会话运行。
 
 Windows CI 对每个驱动启动三个独立终端，保留全部结果，任意一次失败都会使任务失败，
 不会通过重试把失败覆盖为成功。
+Neovim 下载、校验、解压、中文基础输入组件安装和语言配置分别使用独立的 Actions 步骤，
+可直接查看各段耗时。
 
 `state.lua` 的 JSON 报告保留每次观察的 stdout、stderr、退出状态、耗时、测试阶段、
 未完成操作、Neovim 版本／PID，以及驱动通知。每次 Windows 测试还上传启动器 transcript
