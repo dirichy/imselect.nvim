@@ -126,9 +126,14 @@ M.setup = util.once(function(opts)
 	local function deadline(ms)
 		util.trace("wsl.deadline", { timeout_ms = ms, ready = ready, busy = busy, pending = pending })
 		cancel_timer()
-		timer = vim.defer_fn(function()
-			stop(ready and "request timed out" or "startup timed out")
+		local current
+		current = vim.defer_fn(function()
+			-- Closing a timer cannot retract a callback already queued on the main loop.
+			if timer == current then
+				stop(ready and "request timed out" or "startup timed out")
+			end
 		end, ms)
+		timer = current
 	end
 
 	local function flush()

@@ -12,7 +12,18 @@ vim.defer_fn(function()
 		local args = vim.list_extend(vim.deepcopy(observer), { action or "get" })
 		local before = vim.uv.hrtime()
 		util.trace("test.observe.start", { stage = stage, action = action or "get" })
-		local result = vim.system(args, { text = true, stdin = "", timeout = 15000 }):wait()
+		local completed
+		vim.system(args, { text = true, stdin = "", timeout = 15000 }, function(result)
+			completed = result
+		end)
+		-- Normal callbacks must keep running while the independent observer works.
+		assert(
+			vim.wait(16000, function()
+				return completed ~= nil
+			end, 10),
+			"observer did not exit"
+		)
+		local result = assert(completed)
 		table.insert(observations, {
 			elapsed_ms = (before - started) / 1e6,
 			duration_ms = (vim.uv.hrtime() - before) / 1e6,

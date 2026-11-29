@@ -126,6 +126,8 @@ See [syntax.lua](../lua/imselect/syntax.lua) for node rules and boundary handlin
 Windows API 操作失败时保留恢复状态，供后续请求重试。进程退出或通信超时后停止驱动并
 提示，保存状态随进程丢失，本次会话不自动重启。启动超时为 10 秒，请求超时为 1 秒，
 单次 Windows 消息调用使用 100 毫秒超时。Neovim 退出时停止进程。
+超时回调执行前会检查 timer 是否仍有效，避免已排进主循环的旧回调在收到应答后误杀下一请求；
+仅关闭 timer 无法撤回已经排队的回调。
 
 默认先从 WSL 的 `PATH` 查找 `powershell.exe`，再检查
 `/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe`；显式配置 `wsl.command`
@@ -141,6 +143,9 @@ exit or communication timeout stops the driver and reports a warning; saved stat
 is lost with the process, and the worker is not restarted in that session. Startup
 has a 10-second timeout, requests have a 1-second timeout, and each Windows message
 call has a 100-millisecond timeout. Neovim shuts down the worker on exit.
+A deadline callback checks that its timer is still current before stopping the worker:
+closing a timer cannot retract a callback already queued on the main loop, which
+could otherwise kill the next request after an acknowledgement.
 
 Executable discovery checks WSL's `PATH`, then
 `/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe`. An explicit

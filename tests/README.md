@@ -45,7 +45,20 @@ Each retained file has a distinct reason / 每个文件保留的理由：
 | `driver_selection.lua` | Selecting a usable driver and respecting user overrides / 选择可用驱动并尊重用户配置 |
 | `inspector.lua` | Scoped overrides, removal and buffer closure collection / 三层覆盖、移除和 buffer 闭包回收 |
 | `restore_slow.lua` | Slow asynchronous driver with random delays and dense intent changes / 慢速异步假驱动、随机延迟与密集意图变化 |
+| `wsl_timeout.lua` | Queued stale deadlines cannot kill a new request; silent peers still time out / 旧超时回调不能误杀新请求，无应答仍会超时 |
 | `run.lua` | External commands fail, time out or finish asynchronously / 外部命令失败、超时和异步完成 |
+
+`wsl_timeout.lua` substitutes a small Neovim subprocess for PowerShell, retaining real
+pipes, job callbacks and timers. It pauses normal callback delivery with a synchronous
+process wait until both an OK and its deadline are queued, then checks that the expired
+deadline cannot stop the next request. A silent-peer case verifies real timeouts.
+This tests WSL transport lifecycle, independently of the shared restoration helper;
+it does not exercise Windows input APIs.
+
+`wsl_timeout.lua` 以小型 Neovim 子进程替代 PowerShell，保留真实管道、job 回调与定时器。
+通过同步等待子进程延后普通回调处理，使 OK 和超时回调同时排队，验证旧超时不能停止下一请求；
+另用无应答子进程确认真实超时仍然生效。它独立测试 WSL 传输生命周期，不经过公共恢复层，
+也不验证 Windows 输入法 API。
 
 Removed adapter mocks that repeated command arguments, private protocol details,
 query counts and shared restoration tests. Driver selection still stubs the OS and
@@ -60,13 +73,16 @@ executable availability because it tests environment selection, not native suppo
 Native tests call the driver directly, without mode or syntax policies. Each driver
 gets one round trip appropriate to its contract: state-based drivers switch to ASCII
 and restore; Neovide disables and re-enables IME input.
+Observer commands complete through callbacks while Neovim processes normal events,
+so observation does not delay driver acknowledgements or deadline cancellation.
 State-based tests wait for driver callbacks as well as the OS observer, so an already
 matching state cannot hide an unfinished query. Actual state comes from an OS observer. Neovide additionally checks literal input
 and Chinese composition because its contract is an IME input gate. Loading a module or exiting successfully is not enough.
 
 CI 将原生驱动与普通回归分开运行。原生测试直接调用 driver，不加载模式或语法策略。
 每个驱动只测一条符合自身职责的主流程：状态型驱动切英文并恢复；Neovide 禁止并重新允许
-IME 输入。状态型测试同时等待驱动回调完成与系统观察结果，避免已有目标状态掩盖未完成查询。
+IME 输入。观察器命令通过回调完成，等待时继续处理普通事件，避免延迟驱动应答或超时取消。
+状态型测试同时等待驱动回调完成与系统观察结果，避免已有目标状态掩盖未完成查询。
 由系统观察器读取实际状态；Neovide 额外验证英文直输和中文组词，因为它负责 IME 输入开关。
 仅加载模块或命令退出成功不算通过。
 
