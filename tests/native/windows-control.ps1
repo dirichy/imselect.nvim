@@ -72,7 +72,8 @@ $window = [NativeInput]::Focus()
 [Console]::Error.WriteLine("observer: foreground=$([NativeInput]::GetForegroundWindow()) focus=$window layout=$([NativeInput]::Layout($window))")
 if ($Action -eq 'prepare') {
     if ($env:IMSELECT_TEST_TIP) {
-        $tips = @(Get-WinUserLanguageList | Where-Object { $_.LanguageTag -like 'zh*' } | ForEach-Object { $_.InputMethodTips })
+        # A Chinese language entry may also contain the US keyboard; filter by the TIP's LANGID.
+        $tips = @(Get-WinUserLanguageList | ForEach-Object { $_.InputMethodTips } | Where-Object { $_ -like '0804:*' } | Sort-Object -Unique)
         [Console]::Error.WriteLine("observer: configured Chinese profiles=$($tips -join ',') expected=$env:IMSELECT_TEST_TIP")
         if ($tips.Count -ne 1 -or $tips[0] -ne $env:IMSELECT_TEST_TIP) { throw 'The fixture must enable only the expected Chinese input profile' }
         $defaultTip = (Get-WinDefaultInputMethodOverride).InputMethodTip
