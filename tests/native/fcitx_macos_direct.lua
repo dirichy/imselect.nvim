@@ -8,28 +8,59 @@ local switch_im = contents .. "Resources/switch_im"
 for _, command in ipairs({ remote, get_im, switch_im }) do
 	assert(vim.fn.executable(command) == 1, "Missing Fcitx5 tool: " .. command)
 end
-local source = util.run({ get_im })
+-- Observer commands deliberately wait; production util.run is callback-only.
+local function run(args)
+	local result = vim.system(args, { timeout = 2000 }):wait()
+	assert(result.code == 0, result.stderr)
+	return vim.trim(result.stdout)
+end
+local driver
+local function get_state()
+	local finished, state, err = false, nil, nil
+	driver.get_state(function(value, message)
+		state, err, finished = value, message, true
+	end)
+	assert(
+		vim.wait(3000, function()
+			return finished
+		end),
+		"query timed out"
+	)
+	assert(not err, err)
+	return state
+end
+local source = run({ get_im })
 assert(source:match("^org%.fcitx%.inputmethod%.Fcitx5%."), "Select Fcitx5 in macOS before running this test")
-assert(util.run({ remote }) == "2", "Activate Fcitx5 before running this test")
-local driver = util.with_restore(require("imselect.driver.fcitx_macos_direct").setup({}))
+assert(run({ remote }) == "2", "Activate Fcitx5 before running this test")
+driver = util.with_restore(require("imselect.driver.fcitx_macos_direct").setup({}))
 local ok, err = xpcall(function()
-	assert(driver.get_state(), "driver did not observe active Fcitx")
+	assert(get_state(), "driver did not observe active Fcitx")
 	driver.temp_ascii()
 	driver.temp_ascii()
-	assert(util.run({ remote }) == "1", "Fcitx was not deactivated")
+	assert(
+		vim.wait(3000, function()
+			return run({ remote }) == "1"
+		end),
+		"Fcitx was not deactivated"
+	)
 	driver.restore()
-	assert(util.run({ remote }) == "2", "Fcitx was not restored")
+	assert(
+		vim.wait(3000, function()
+			return run({ remote }) == "2"
+		end),
+		"Fcitx was not restored"
+	)
 	-- Selecting another system source must override any active state in the server.
-	util.run({ switch_im, "com.apple.keylayout.ABC" })
-	assert(util.run({ get_im }) == "com.apple.keylayout.ABC", "could not select ABC")
-	assert(not driver.get_state(), "driver ignored the selected system input source")
-	util.run({ switch_im, source })
-	util.run({ remote, "-o" })
-	assert(driver.get_state(), "driver did not observe Fcitx after switching back")
+	run({ switch_im, "com.apple.keylayout.ABC" })
+	assert(run({ get_im }) == "com.apple.keylayout.ABC", "could not select ABC")
+	assert(not get_state(), "driver ignored the selected system input source")
+	run({ switch_im, source })
+	run({ remote, "-o" })
+	assert(get_state(), "driver did not observe Fcitx after switching back")
 end, debug.traceback)
 local cleaned, cleanup_err = pcall(function()
-	util.run({ switch_im, source })
-	util.run({ remote, "-o" })
+	run({ switch_im, source })
+	run({ remote, "-o" })
 end)
 assert(ok, err)
 assert(cleaned, cleanup_err)

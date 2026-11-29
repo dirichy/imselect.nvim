@@ -6,7 +6,7 @@ end
 M.restore = function()
 	vim.g.neovide_input_ime = true
 end
-M.setup = util.once(function(opts)
+M.setup = util.once(function()
 	return M
 end)
 return M

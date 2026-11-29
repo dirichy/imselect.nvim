@@ -25,7 +25,7 @@ Each retained file has a distinct reason / 每个文件保留的理由：
 | `syntax.lua` | Quotes, interpolation, injections and incomplete code / 引号、插值、注入语言和未完成代码的边界 |
 | `syntax_latex.lua` | Prose, formulas and text within formulas / 正文、公式和公式内文本 |
 | `buffer_switch.lua` | Switching buffers/filetypes updates input and preserves buffer overrides / 切换 buffer 或 filetype 更新输入法，保留 buffer 覆盖 |
-| `restore.lua` | Repeated ASCII requests, manual changes and retry after a failed restore / 重复请求、手动选择及恢复失败重试 |
+| `restore.lua` | Overlapping requests, latest intent, manual changes and failure retry / 请求交错、最新意图、手动选择及失败重试 |
 | `driver_selection.lua` | Selecting a usable driver and respecting user overrides / 选择可用驱动并尊重用户配置 |
 | `inspector.lua` | Scoped overrides, removal and buffer closure collection / 三层覆盖、移除和 buffer 闭包回收 |
 | `run.lua` | External commands fail, time out or finish asynchronously / 外部命令失败、超时和异步完成 |
@@ -43,12 +43,14 @@ executable availability because it tests environment selection, not native suppo
 Native tests call the driver directly, without mode or syntax policies. Each driver
 gets one round trip appropriate to its contract: state-based drivers switch to ASCII
 and restore; Neovide disables and re-enables IME input.
-Actual state comes from an OS observer. Neovide additionally checks literal input
+State-based tests wait for driver callbacks as well as the OS observer, so an already
+matching state cannot hide an unfinished query. Actual state comes from an OS observer. Neovide additionally checks literal input
 and Chinese composition because its contract is an IME input gate. Loading a module or exiting successfully is not enough.
 
 CI 将原生驱动与普通回归分开运行。原生测试直接调用 driver，不加载模式或语法策略。
 每个驱动只测一条符合自身职责的主流程：状态型驱动切英文并恢复；Neovide 禁止并重新允许
-IME 输入。由系统观察器读取实际状态；Neovide 额外验证英文直输和中文组词，因为它负责 IME 输入开关。
+IME 输入。状态型测试同时等待驱动回调完成与系统观察结果，避免已有目标状态掩盖未完成查询。
+由系统观察器读取实际状态；Neovide 额外验证英文直输和中文组词，因为它负责 IME 输入开关。
 仅加载模块或命令退出成功不算通过。
 
 | Driver | Native environment / 原生环境 | Entry / 入口 |
@@ -78,20 +80,36 @@ foreground input method: run them in a dedicated test session. Install dependenc
 first; scripts never patch drivers, replace IME windows or silently skip missing tools.
 The workflow logs/reports expose unavailable prerequisites as failures.
 
+Windows CI runs each driver in three fresh terminals and preserves every result;
+any failed attempt fails the job. These are repeated measurements, not retries that
+turn a failure into a pass.
+
 The `state.lua` JSON report keeps every observer result (stdout, stderr, exit
-status and duration), its test stage, and driver notifications. For intermittent
-WSL failures, compare `restore` observations with `prepare` and check `messages`
-for worker startup/request timeouts. The Windows observer logs foreground/focus
-window handles, keyboard layout and IME state so focus changes can be identified.
+status and duration), its test stage, outstanding operations, Neovim version/PID,
+and driver notifications. Each Windows attempt also uploads its launcher transcript
+and an `IMSELECT_TRACE` JSONL timeline. The timeline records shared restore requests,
+queries and completions; WinIME target HWNDs and native message results/durations;
+and WSL worker startup, request/response, stderr, saved states and timeout/exit events.
+The independent observer identifies window titles/classes/PIDs/threads and logs
+native message results, Windows errors, keyboard layout and IME state. Compare
+both sides' target HWNDs and timestamps before attributing failures to transport,
+focus changes or state propagation. `IMSELECT_TRACE=/path/to/trace.jsonl` enables
+these optional diagnostics locally; normal use does not write trace files.
 
 Linux 使用隔离的 Xvfb/D-Bus 桌面和普通 Rime 配置，在输入前部署词库，不修改当前桌面。
 Windows/macOS 测试会改变前台输入法，应在专用测试会话运行。请先安装依赖；脚本不修改驱动、
 不伪造 IME 窗口，也不静默跳过缺失工具。缺少运行条件会明确失败并保留日志或报告。
 
-`state.lua` 的 JSON 报告保留每次观察的 stdout、stderr、退出状态、耗时、测试阶段，
-以及驱动通知。排查 WSL 间歇性失败时，对比 `restore` 与 `prepare` 的观察结果，
-检查 `messages` 中是否出现 worker 启动或请求超时。Windows 观察器记录前台与焦点窗口句柄、
-键盘布局和 IME 状态，用于识别焦点变化。
+Windows CI 对每个驱动启动三个独立终端，保留全部结果，任意一次失败都会使任务失败，
+不会通过重试把失败覆盖为成功。
+
+`state.lua` 的 JSON 报告保留每次观察的 stdout、stderr、退出状态、耗时、测试阶段、
+未完成操作、Neovim 版本／PID，以及驱动通知。每次 Windows 测试还上传启动器 transcript
+和 `IMSELECT_TRACE` JSONL 时间线，记录公共恢复层请求、查询及完成；WinIME 的目标窗口、
+原生消息结果与耗时；WSL worker 的启动、收发、stderr、保存状态、超时与退出。
+独立观察器记录窗口标题／类名／PID／线程、原生消息结果、Windows 错误码、键盘布局和
+IME 状态。应先对照两侧 HWND 与时间，再判断是传输、焦点变化还是状态生效延迟。
+本地可通过 `IMSELECT_TRACE=/path/to/trace.jsonl` 开启诊断，正常使用不写入日志文件。
 
 ### Fcitx5 macOS (manual / 手动)
 

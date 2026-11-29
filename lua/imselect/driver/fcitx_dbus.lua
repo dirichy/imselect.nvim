@@ -86,12 +86,22 @@ local function call(method)
 	return state
 end
 
-function M.get_state()
-	return call("State")
+-- The native call still blocks; completion may run immediately.
+function M.get_state(done)
+	local ok, result = pcall(function()
+		return call("State")
+	end)
+	if not ok then
+		return done(nil, tostring(result))
+	end
+	done(result)
 end
 
-function M.set_state(state)
-	call(state and "Activate" or "Deactivate")
+function M.set_state(state, done)
+	local ok, err = pcall(function()
+		call(state and "Activate" or "Deactivate")
+	end)
+	done(not ok and tostring(err) or nil)
 end
 
 return M

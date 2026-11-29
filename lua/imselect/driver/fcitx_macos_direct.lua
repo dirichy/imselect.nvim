@@ -93,7 +93,7 @@ M.setup = util.once(function()
 	-- libcurl invokes a Lua callback; keep its calling frame out of JIT traces.
 	jit.off(request, true)
 
-	function M.get_state()
+	local function get_state()
 		local source = carbon.TISCopyCurrentKeyboardInputSource()
 		if source == nil then
 			error("imselect: cannot query the current macOS input source")
@@ -112,8 +112,18 @@ M.setup = util.once(function()
 		return state == "2"
 	end
 
-	function M.set_state(state)
-		request(state and "o" or "c")
+	-- Carbon/libcurl still block; completion may run immediately.
+	function M.get_state(done)
+		local ok, result = pcall(get_state)
+		if not ok then
+			return done(nil, tostring(result))
+		end
+		done(result)
+	end
+
+	function M.set_state(state, done)
+		local ok, request_err = pcall(request, state and "o" or "c")
+		done(not ok and tostring(request_err) or nil)
 	end
 	return M
 end)
