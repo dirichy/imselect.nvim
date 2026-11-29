@@ -60,7 +60,7 @@ IME 输入。由系统观察器读取实际状态；Neovide 额外验证英文�
 | `macism` | macOS built-in ABC/Pinyin + macism / 系统 ABC 与拼音 | `tests/native/state.lua`, `macos-control.swift` |
 | `im_select` | Windows console + US/Chinese keyboards + upstream executable / 真实控制台与上游程序 | `./tests/native/windows.ps1 im_select` |
 | `winime` | Windows console + Chinese IME / 真实控制台与中文输入法 | `./tests/native/windows.ps1 winime` |
-| `wsl` | Ubuntu under WSL1 + Windows console + system PowerShell / WSL1 Ubuntu 与系统 PowerShell | `./tests/native/windows.ps1 wsl` |
+| `wsl_winime` | Ubuntu under WSL1 + Windows console + system PowerShell / WSL1 Ubuntu 与系统 PowerShell | `./tests/native/windows.ps1 wsl_winime` |
 
 Neovide's native test checks the IME input path: first Chinese composition works,
 then disabling the gate gives literal ASCII, and after reopening the user's normal

@@ -27,9 +27,11 @@ public static class Imselect {
     static int[] saved;
     static int Control(IntPtr window, uint command, int value) {
         UIntPtr result;
-        if (SendMessageTimeoutW(window, 0x0283, new UIntPtr(command),
-                new IntPtr(value), 0x0022, 100, out result) == IntPtr.Zero)
-            throw new InvalidOperationException("IME control failed or timed out");
+        IntPtr status = SendMessageTimeoutW(window, 0x0283, new UIntPtr(command),
+                new IntPtr(value), 0x0022, 100, out result);
+        int error = status == IntPtr.Zero ? Marshal.GetLastWin32Error() : 0;
+        if (status == IntPtr.Zero)
+            throw new InvalidOperationException("IME control failed or timed out (Windows error " + error + ")");
         return unchecked((int)result.ToUInt64());
     }
     public static void Apply(string operation) {
@@ -91,7 +93,7 @@ M.setup = util.once(function(opts)
 		if not warned then
 			warned = true
 			vim.schedule(function()
-				vim.notify("imselect: WSL PowerShell: " .. message, vim.log.levels.WARN)
+				vim.notify("imselect: wsl_winime: " .. message, vim.log.levels.WARN)
 			end)
 		end
 	end
@@ -112,9 +114,14 @@ M.setup = util.once(function(opts)
 
 	local function deadline(ms)
 		cancel_timer()
-		timer = vim.defer_fn(function()
-			stop(ready and "request timed out" or "startup timed out")
+		local current
+		current = vim.defer_fn(function()
+			-- Closing a timer cannot retract a callback already queued on the main loop.
+			if timer == current then
+				stop(ready and "request timed out" or "startup timed out")
+			end
 		end, ms)
+		timer = current
 	end
 
 	local function flush()

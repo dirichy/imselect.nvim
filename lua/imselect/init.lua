@@ -18,7 +18,7 @@ local default_opts = {
 		end
 		local candidates = {
 			Linux = { "fcitx" },
-			WSL = { "im_select", "wsl" },
+			WSL = { "im_select", "wsl_winime" },
 			Darwin = { "fcitx", "macism" },
 			Windows_NT = { "im_select" },
 		}

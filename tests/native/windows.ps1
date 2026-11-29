@@ -1,4 +1,4 @@
-param([ValidateSet('im_select', 'winime', 'wsl')][string]$Driver)
+param([ValidateSet('im_select', 'winime', 'wsl_winime')][string]$Driver)
 $ErrorActionPreference = 'Stop'
 $root = (Get-Location).Path
 $output = Join-Path $root '.dev/native'
@@ -10,7 +10,7 @@ $title = "imselect-native-$Driver"
 $env:IMSELECT_TEST_DRIVER = $Driver
 $env:IMSELECT_TEST_OBSERVER = ConvertTo-Json -Compress @('powershell.exe', '-NoProfile', '-NonInteractive', '-File', $control, $Driver)
 $env:IMSELECT_TEST_REPORT = $report
-if ($Driver -eq 'wsl') {
+if ($Driver -eq 'wsl_winime') {
     # The Linux Neovim and Windows PowerShell communicate through genuine WSL interop.
     $linuxRoot = & wsl.exe -d imselect-test --exec wslpath -a $root.Replace('\', '/')
     if ($LASTEXITCODE -ne 0 -or -not $linuxRoot) { throw 'Cannot translate the checkout path into WSL' }

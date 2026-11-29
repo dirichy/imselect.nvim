@@ -42,7 +42,7 @@ vim.defer_fn(function()
 		driver = require("imselect.util").with_restore(require("imselect.driver." .. name).setup({
 			command = vim.env.IMSELECT_TEST_COMMAND,
 		}))
-		local ascii = name == "wsl" and "0:0" or tostring(driver.ascii_state)
+		local ascii = name == "wsl_winime" and "0:0" or tostring(driver.ascii_state)
 		assert(original ~= "" and original ~= ascii, "fixture did not select a non-ASCII input method: " .. original)
 		stage = "temp_ascii"
 		driver.temp_ascii()
