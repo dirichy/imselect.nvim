@@ -36,7 +36,7 @@ try {
     if (-not $process.WaitForExit(120000)) { throw 'Native driver test timed out' }
     if (-not (Test-Path $report)) { throw 'Native test produced no result' }
     $result = Get-Content -Raw $report | ConvertFrom-Json
-    $result | ConvertTo-Json
+    $result | ConvertTo-Json -Depth 6
     if (-not $result.passed) { throw $result.error }
     if ($process.ExitCode -ne 0) { throw "Terminal exited with code $($process.ExitCode)" }
 } finally {

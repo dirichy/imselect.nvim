@@ -16,6 +16,7 @@ public static class NativeInput {
         public int left, top, right, bottom;
     }
     [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread, ref GUIINFO info);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, IntPtr process);
     [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint thread);
     [DllImport("imm32.dll")] static extern IntPtr ImmGetDefaultIMEWnd(IntPtr window);
@@ -47,6 +48,7 @@ public static class NativeInput {
 '@
 [Console]::Error.WriteLine('observer: Windows input APIs loaded')
 $window = [NativeInput]::Focus()
+[Console]::Error.WriteLine("observer: foreground=$([NativeInput]::GetForegroundWindow()) focus=$window layout=$([NativeInput]::Layout($window))")
 if ($Action -eq 'prepare') {
     $chinese = [System.Windows.Forms.InputLanguage]::InstalledInputLanguages |
         Where-Object { $_.Culture.Name -eq 'zh-CN' } | Select-Object -First 1
@@ -68,10 +70,11 @@ if ($Driver -eq 'im_select') {
 } else {
     $ime = [NativeInput]::IME($window)
     $open = [NativeInput]::Message($ime, 0x0283, 5, [IntPtr]::Zero)
+    $conversion = [NativeInput]::Message($ime, 0x0283, 1, [IntPtr]::Zero)
+    [Console]::Error.WriteLine("observer: ime=$ime open=$open conversion=$conversion")
     if ($Driver -eq 'winime') {
         [Console]::WriteLine(($open -ne 0).ToString().ToLowerInvariant())
     } else {
-        $conversion = [NativeInput]::Message($ime, 0x0283, 1, [IntPtr]::Zero)
         [Console]::WriteLine("${open}:${conversion}")
     }
 }

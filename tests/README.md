@@ -78,9 +78,20 @@ foreground input method: run them in a dedicated test session. Install dependenc
 first; scripts never patch drivers, replace IME windows or silently skip missing tools.
 The workflow logs/reports expose unavailable prerequisites as failures.
 
+The `state.lua` JSON report keeps every observer result (stdout, stderr, exit
+status and duration), its test stage, and driver notifications. For intermittent
+WSL failures, compare `restore` observations with `prepare` and check `messages`
+for worker startup/request timeouts. The Windows observer logs foreground/focus
+window handles, keyboard layout and IME state so focus changes can be identified.
+
 Linux 使用隔离的 Xvfb/D-Bus 桌面和普通 Rime 配置，在输入前部署词库，不修改当前桌面。
 Windows/macOS 测试会改变前台输入法，应在专用测试会话运行。请先安装依赖；脚本不修改驱动、
 不伪造 IME 窗口，也不静默跳过缺失工具。缺少运行条件会明确失败并保留日志或报告。
+
+`state.lua` 的 JSON 报告保留每次观察的 stdout、stderr、退出状态、耗时、测试阶段，
+以及驱动通知。排查 WSL 间歇性失败时，对比 `restore` 与 `prepare` 的观察结果，
+检查 `messages` 中是否出现 worker 启动或请求超时。Windows 观察器记录前台与焦点窗口句柄、
+键盘布局和 IME 状态，用于识别焦点变化。
 
 ### Fcitx5 macOS (manual / 手动)
 
