@@ -94,8 +94,8 @@ IME 输入。观察器命令通过回调完成，等待时继续处理普通事�
 | `neovide` | Actual Neovide + Fcitx5 / 真实 Neovide | `python3 tests/native/linux.py neovide` |
 | `macism` | macOS built-in ABC/Pinyin + macism / 系统 ABC 与拼音 | `tests/native/state.lua`, `macos-control.swift` |
 | `im_select` | Windows console + US/Chinese keyboards + upstream executable / 真实控制台与上游程序 | `./tests/native/windows.ps1 im_select` |
-| `winime` | Windows console + Chinese IME / 真实控制台与中文输入法 | `./tests/native/windows.ps1 winime` |
-| `wsl_winime` | Ubuntu under WSL1 + Windows console + system PowerShell / WSL1 Ubuntu 与系统 PowerShell | `./tests/native/windows.ps1 wsl_winime` |
+| `winime` | Windows console + Weasel in CI / 真实控制台，CI 使用小狼毫 | `./tests/native/windows.ps1 winime` |
+| `wsl_winime` | Ubuntu under WSL1 + Windows console + Weasel + system PowerShell / WSL1 Ubuntu、小狼毫与系统 PowerShell | `./tests/native/windows.ps1 wsl_winime` |
 
 Neovide's native test checks the IME input path: first Chinese composition works,
 then disabling the gate gives literal ASCII, and after reopening the user's normal
@@ -116,13 +116,16 @@ The workflow logs/reports expose unavailable prerequisites as failures.
 Windows CI runs each driver in three fresh terminals and preserves every result;
 any failed attempt fails the job. These are repeated measurements, not retries that
 turn a failure into a pass.
-Neovim download, checksum verification, extraction, Chinese basic typing installation,
-and language configuration use separate Actions steps so each duration is visible.
-The Chinese component's DISM log is uploaded as `chinese-basic-install.log` to help
-distinguish package acquisition delays from local component installation.
-Installation invokes `dism.exe /Add-Capability /NoRestart` directly for a timing
-comparison with the former `Add-WindowsCapability` command. Both use Windows
-component servicing; a speedup is not assumed. Reboot requirements still fail the job.
+Neovim download, checksum verification, extraction, Weasel download/installation,
+and input profile configuration use separate Actions steps so each duration is visible.
+Windows CI installs the official Weasel 0.17.4 installer with `/S`, verifying its pinned
+SHA-256, and uploads `weasel-install.log`. It enables only Weasel's Simplified Chinese
+TIP and US English, sets Weasel as the default, and selects its official `/toggleime`
+behavior so open/close controls the IME gate. The observer checks the configured TIP
+and default before preparing the real terminal state. No Windows language capability
+is installed. Installer completion is awaited separately from the persistent server.
+This changes the tested IME from Microsoft Pinyin to Weasel; passing results do not
+establish Microsoft Pinyin compatibility or resolve its earlier intermittent failure.
 
 The `state.lua` JSON report keeps every observer result (stdout, stderr, exit
 status and duration), its test stage, outstanding operations, Neovim version/PID,
@@ -143,11 +146,14 @@ Windows/macOS 测试会改变前台输入法，应在专用测试会话运行。
 
 Windows CI 对每个驱动启动三个独立终端，保留全部结果，任意一次失败都会使任务失败，
 不会通过重试把失败覆盖为成功。
-Neovim 下载、校验、解压、中文基础输入组件安装和语言配置分别使用独立的 Actions 步骤，
+Neovim 下载、校验、解压、小狼毫下载／安装及输入配置分别使用独立的 Actions 步骤，
 可直接查看各段耗时。
-中文组件的 DISM 日志以 `chinese-basic-install.log` 上传，供进一步区分包获取与本地组件安装的耗时。
-安装改为直接调用 `dism.exe /Add-Capability /NoRestart`，与此前的 `Add-WindowsCapability`
-对照耗时。两者都使用 Windows 组件安装机制，不预设提速收益，需要重启时仍判为失败。
+Windows CI 校验固定 SHA-256 后，以 `/S` 静默安装官方小狼毫 0.17.4，上传
+`weasel-install.log`。仅启用小狼毫简体中文 TIP 和美式英文，将小狼毫设为默认输入法，
+并使用官方 `/toggleime` 行为，让开关控制 IME 输入门。观察器在准备真实终端状态前检查
+配置中的 TIP 和默认项。不安装 Windows 语言组件，且只等待安装器，不等待常驻服务退出。
+这会将被测输入法从微软拼音改为小狼毫；通过不能证明微软拼音兼容性，也不代表此前的
+微软拼音间歇性失败已经解决。
 
 `state.lua` 的 JSON 报告保留每次观察的 stdout、stderr、退出状态、耗时、测试阶段、
 未完成操作、Neovim 版本／PID，以及驱动通知。每次 Windows 测试还上传启动器 transcript

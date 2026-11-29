@@ -71,6 +71,14 @@ $window = [NativeInput]::Focus()
 [Console]::Error.WriteLine("observer: focus " + [NativeInput]::Describe($window))
 [Console]::Error.WriteLine("observer: foreground=$([NativeInput]::GetForegroundWindow()) focus=$window layout=$([NativeInput]::Layout($window))")
 if ($Action -eq 'prepare') {
+    if ($env:IMSELECT_TEST_TIP) {
+        $tips = @(Get-WinUserLanguageList | Where-Object { $_.LanguageTag -like 'zh*' } | ForEach-Object { $_.InputMethodTips })
+        [Console]::Error.WriteLine("observer: configured Chinese profiles=$($tips -join ',') expected=$env:IMSELECT_TEST_TIP")
+        if ($tips.Count -ne 1 -or $tips[0] -ne $env:IMSELECT_TEST_TIP) { throw 'The fixture must enable only the expected Chinese input profile' }
+        $defaultTip = (Get-WinDefaultInputMethodOverride).InputMethodTip
+        [Console]::Error.WriteLine("observer: default profile=$defaultTip")
+        if ($defaultTip -ne $env:IMSELECT_TEST_TIP) { throw 'The expected Chinese input profile is not the default' }
+    }
     $chinese = [System.Windows.Forms.InputLanguage]::InstalledInputLanguages |
         Where-Object { $_.Culture.Name -eq 'zh-CN' } | Select-Object -First 1
     if (-not $chinese) { throw 'Install the Simplified Chinese keyboard before running native driver tests' }

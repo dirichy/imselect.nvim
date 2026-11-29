@@ -157,6 +157,9 @@ jobs:
     name: Native ${{ matrix.driver }}
     runs-on: windows-2025
     timeout-minutes: 30
+    env:
+      WEASEL_VERSION: 0.17.4
+      WEASEL_INSTALLER_SHA256: cf509534a8f5f8af9c98ed7cbb8f135439f145a8cbe7e50ede42bb5b5ab45c29
     strategy:
       fail-fast: false
       matrix:
@@ -208,19 +211,51 @@ jobs:
           Expand-Archive $archive -DestinationPath $env:RUNNER_TEMP
           "$env:RUNNER_TEMP/nvim-win64/bin" >> $env:GITHUB_PATH
           "$pwd/.dev/im-select/win/out/x64" >> $env:GITHUB_PATH
-      - name: Install Chinese basic typing component with DISM
+      - name: Download and verify Weasel
         run: |
-          $installLog = Join-Path $pwd '.dev/native/chinese-basic-install.log'
-          New-Item -ItemType Directory -Force (Split-Path $installLog) | Out-Null
-          dism.exe /Online /Add-Capability /CapabilityName:Language.Basic~~~zh-CN~0.0.1.0 /NoRestart "/LogPath:$installLog"
-          $installExitCode = $LASTEXITCODE
-          if ($installExitCode -eq 3010) { throw 'Chinese IME installation requires a reboot; this runner cannot provide a ready desktop' }
-          if ($installExitCode -ne 0) { throw "Chinese IME installation failed with exit code $installExitCode" }
-      - name: Configure English and Chinese input methods
+          $installer = Join-Path $env:RUNNER_TEMP 'weasel-installer.exe'
+          Invoke-WebRequest "https://github.com/rime/weasel/releases/download/$env:WEASEL_VERSION/weasel-$env:WEASEL_VERSION.0-installer.exe" -OutFile $installer
+          if ((Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:WEASEL_INSTALLER_SHA256) { throw 'Weasel checksum mismatch' }
+      - name: Install Weasel silently
         run: |
+          New-Item -ItemType Directory -Force .dev/native | Out-Null
+          Start-Transcript -Path .dev/native/weasel-install.log -Force | Out-Null
+          try {
+            $installRoot = Join-Path $env:RUNNER_TEMP 'Rime'
+            $installer = Start-Process -PassThru (Join-Path $env:RUNNER_TEMP 'weasel-installer.exe') -ArgumentList @('/S', "/D=$installRoot")
+            # Wait only for the installer; its WeaselServer child must stay running.
+            if (-not $installer.WaitForExit(120000)) {
+              Stop-Process -Id $installer.Id -Force
+              throw 'Weasel installation timed out'
+            }
+            if ($installer.ExitCode -ne 0) { throw "Weasel installer exited with code $($installer.ExitCode)" }
+            $weaselRoot = Join-Path $installRoot "weasel-$env:WEASEL_VERSION"
+            if (-not (Test-Path (Join-Path $weaselRoot 'WeaselSetup.exe'))) { throw 'Weasel setup executable is missing' }
+            "WEASEL_ROOT=$weaselRoot" >> $env:GITHUB_ENV
+            Get-Process WeaselServer | Select-Object Id, SessionId, Path | Format-List
+          } finally {
+            Stop-Transcript | Out-Null
+          }
+      - name: Configure English and Weasel input methods
+        run: |
+          # Weasel 0.17.4 Globals.cpp: text service CLSID and Simplified Chinese profile.
+          $weaselTip = '0804:{A3F4CDED-B1E9-41EE-9CA6-7B4D0DE6CB0A}{3D02CAB6-2B8E-4781-BA20-1C9267529467}'
           $languages = New-WinUserLanguageList 'en-US'
           $languages.Add('zh-CN')
+          $languages[1].InputMethodTips.Clear()
+          $languages[1].InputMethodTips.Add($weaselTip)
+          $languages[1].Handwriting = $false
           Set-WinUserLanguageList $languages -Force
+          Set-WinDefaultInputMethodOverride -InputTip $weaselTip
+          $setup = Start-Process -PassThru (Join-Path $env:WEASEL_ROOT 'WeaselSetup.exe') -ArgumentList '/toggleime'
+          if (-not $setup.WaitForExit(10000)) {
+            Stop-Process -Id $setup.Id -Force
+            throw 'Weasel IME mode configuration timed out'
+          }
+          if ($setup.ExitCode -ne 0) { throw "Weasel setup exited with code $($setup.ExitCode)" }
+          "IMSELECT_TEST_TIP=$weaselTip" >> $env:GITHUB_ENV
+          Get-WinUserLanguageList | Format-List
+          Get-WinDefaultInputMethodOverride | Format-List
       - name: Prepare Ubuntu under WSL1
         if: matrix.driver == 'wsl_winime'
         run: |

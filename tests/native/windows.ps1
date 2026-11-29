@@ -13,6 +13,8 @@ try {
     Write-Host "$(Get-Date -Format o) start driver=$Driver attempt=$Attempt launcher=$PID session=$((Get-Process -Id $PID).SessionId)"
     Write-Host "OS: $([Environment]::OSVersion.VersionString); PowerShell: $($PSVersionTable.PSVersion)"
     Get-WinUserLanguageList | Format-List
+    Get-WinDefaultInputMethodOverride | Format-List
+    if ($env:IMSELECT_TEST_TIP) { Write-Host "Expected input profile: $env:IMSELECT_TEST_TIP" }
     Get-Process -Name ctfmon, TextInputHost, conhost, WindowsTerminal -ErrorAction SilentlyContinue |
         Select-Object Id, ProcessName, SessionId, MainWindowHandle, MainWindowTitle | Format-Table -AutoSize
     if (Test-Path $report) { Remove-Item $report }
@@ -29,7 +31,7 @@ try {
         $linuxReport = & wsl.exe -d imselect-test --exec wslpath -a $report.Replace('\', '/')
         if ($LASTEXITCODE -ne 0) { throw 'Cannot translate the checkout path into WSL' }
         $linuxReport = $linuxReport.Trim()
-        $env:WSLENV = 'IMSELECT_TEST_DRIVER:IMSELECT_TEST_OBSERVER:IMSELECT_TEST_REPORT:IMSELECT_TRACE/p'
+        $env:WSLENV = 'IMSELECT_TEST_DRIVER:IMSELECT_TEST_OBSERVER:IMSELECT_TEST_REPORT:IMSELECT_TRACE/p:IMSELECT_TEST_TIP'
         $env:IMSELECT_TEST_REPORT = $linuxReport
         $process = Start-Process -PassThru wsl.exe -ArgumentList @('-d', 'imselect-test', '--cd', "`"$linuxRoot`"", '--', 'nvim', '-n', '-i', 'NONE', '-u', 'NONE', '--cmd', "`"set title titlestring=$title`"", '-c', '"luafile tests/native/state.lua"')
     } else {
