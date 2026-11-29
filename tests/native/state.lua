@@ -2,6 +2,7 @@
 vim.defer_fn(function()
 	vim.opt.rtp:prepend(vim.fn.getcwd())
 	local util = require("imselect.util")
+	local trace = dofile("tests/native/trace.lua")
 	local name = assert(vim.env.IMSELECT_TEST_DRIVER, "IMSELECT_TEST_DRIVER is required")
 	local observer = vim.json.decode((assert(vim.env.IMSELECT_TEST_OBSERVER, "observer command is required")))
 	local started = vim.uv.hrtime()
@@ -11,7 +12,7 @@ vim.defer_fn(function()
 	local function observe(action)
 		local args = vim.list_extend(vim.deepcopy(observer), { action or "get" })
 		local before = vim.uv.hrtime()
-		util.trace("test.observe.start", { stage = stage, action = action or "get" })
+		trace.write("test.observe.start", { stage = stage, action = action or "get" })
 		local completed
 		vim.system(args, { text = true, stdin = "", timeout = 15000 }, function(result)
 			completed = result
@@ -31,7 +32,7 @@ vim.defer_fn(function()
 			action = action or "get",
 			result = result,
 		})
-		util.trace("test.observe.finish", { stage = stage, result = result })
+		trace.write("test.observe.finish", { stage = stage, result = result })
 		assert(result.code == 0 and result.signal == 0, "observer failed: " .. vim.inspect(result))
 		last_observation = result
 		return vim.trim(result.stdout)
@@ -54,10 +55,14 @@ vim.defer_fn(function()
 	end
 	local ok, err = pcall(function()
 		original = observe("prepare")
+		if name == "wsl_winime" then
+			trace.watch_worker()
+		end
 		driver = require("imselect.driver." .. name).setup({
 			command = vim.env.IMSELECT_TEST_COMMAND,
 		})
 		-- Track low-level completion without adding a production queue-inspection API.
+		local query = driver.get_state
 		for _, method in ipairs({ "get_state", "set_state" }) do
 			local operation = driver[method]
 			if operation then
@@ -65,20 +70,29 @@ vim.defer_fn(function()
 					local args = { ... }
 					local done = args[#args]
 					in_flight = in_flight + 1
-					util.trace("test.driver.start", { stage = stage, method = method, in_flight = in_flight })
+					local fields = { stage = stage, method = method, in_flight = in_flight }
+					if method == "set_state" then
+						fields.state = args[1]
+					end
+					trace.write("test.driver.start", fields)
 					args[#args] = function(...)
 						in_flight = in_flight - 1
-						util.trace(
+						trace.write(
 							"test.driver.finish",
 							{ stage = stage, method = method, in_flight = in_flight, result = { ... } }
 						)
+						if name == "winime" and method == "set_state" and select(1, ...) == nil then
+							query(function(actual, err)
+								trace.write("winime.readback", { expected = args[1], actual = actual, error = err })
+							end)
+						end
 						done(...)
 					end
 					operation(unpack(args))
 				end
 			end
 		end
-		driver = require("imselect.util").with_restore(driver)
+		driver = util.with_restore(driver)
 		local ascii = name == "wsl_winime" and "0:0" or tostring(driver.ascii_state)
 		assert(original ~= "" and original ~= ascii, "fixture did not select a non-ASCII input method: " .. original)
 		stage = "temp_ascii"

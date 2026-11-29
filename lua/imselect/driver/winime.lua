@@ -18,7 +18,6 @@ M.setup = util.once(function()
 			int32_t rcCaret[4];
 		} ImselectGUIThreadInfo;
 		uint32_t __stdcall GetLastError(void);
-		void *__stdcall GetForegroundWindow(void);
 		int __stdcall GetGUIThreadInfo(uint32_t thread, ImselectGUIThreadInfo *info);
 		void *__stdcall ImmGetDefaultIMEWnd(void *window);
 		intptr_t __stdcall SendMessageTimeoutW(void *window, uint32_t message,
@@ -54,23 +53,8 @@ local function control(command, value)
 	end
 	local result = ffi.new("uintptr_t[1]")
 	-- WM_IME_CONTROL, SMTO_ABORTIFHUNG | SMTO_ERRORONEXIT, 100 ms delivery timeout.
-	local before = vim.uv.hrtime()
 	local status = user32.SendMessageTimeoutW(ime, 0x0283, command, value or 0, 0x0022, 100, result)
 	local last_error = status == 0 and tonumber(kernel32.GetLastError()) or nil
-	util.trace("winime.control", {
-		command = command,
-		value = value,
-		status = tonumber(status),
-		result = tonumber(result[0]),
-		duration_ms = (vim.uv.hrtime() - before) / 1e6,
-		last_error = last_error,
-		foreground = tostring(user32.GetForegroundWindow()),
-		active = tostring(info.hwndActive),
-		focus = tostring(info.hwndFocus),
-		window = tostring(window),
-		ime = tostring(ime),
-		info_size = info.cbSize,
-	})
 	if status == 0 then
 		error("imselect: IME control failed or timed out (Windows error " .. last_error .. ")")
 	end
@@ -92,12 +76,6 @@ function M.set_state(state, done)
 	local ok, err = pcall(function()
 		control(0x0006, state and 1 or 0)
 	end)
-	if ok and vim.env.IMSELECT_TRACE then
-		-- Distinguish an ineffective write from a state change after the native call.
-		M.get_state(function(actual, query_err)
-			util.trace("winime.readback", { expected = state, actual = actual, error = query_err })
-		end)
-	end
 	done(not ok and tostring(err) or nil)
 end
 

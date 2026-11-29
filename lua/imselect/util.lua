@@ -1,21 +1,4 @@
 local M = {}
--- Opt-in JSONL diagnostics; no file I/O during normal use.
-local trace_path = vim.env.IMSELECT_TRACE
-function M.trace(event, fields)
-	if not trace_path then
-		return
-	end
-	fields = fields or {}
-	fields.event = event
-	fields.time = os.date("!%Y-%m-%dT%H:%M:%SZ")
-	fields.monotonic_ms = vim.uv.hrtime() / 1e6
-	local file = io.open(trace_path, "a")
-	if file then
-		file:write(vim.json.encode(fields), "\n")
-		file:close()
-	end
-end
-
 function M.is_ssh()
 	return vim.env.SSH_TTY or vim.env.SSH_CONNECTION or vim.env.SSH_CLIENT
 end
@@ -83,7 +66,6 @@ function M.with_restore(driver)
 	local busy = false
 	local flush
 	local function finish(err)
-		M.trace("restore.finish", { error = err, pending = pending, saved_state = saved_state })
 		busy = false
 		if err then
 			vim.notify(tostring(err), vim.log.levels.ERROR)
@@ -96,7 +78,6 @@ function M.with_restore(driver)
 			return
 		end
 		local operation = pending
-		M.trace("restore.start", { operation = operation, saved_state = saved_state })
 		pending, busy = nil, true
 		if operation == "restore" then
 			if saved_state == nil then
@@ -112,7 +93,6 @@ function M.with_restore(driver)
 		end
 
 		driver.get_state(function(state, err)
-			M.trace("restore.query", { state = state, error = err, pending = pending, saved_state = saved_state })
 			if err or state == nil then
 				return finish(err or "imselect: driver returned no input state")
 			end
@@ -136,12 +116,10 @@ function M.with_restore(driver)
 	end
 
 	driver.temp_ascii = function()
-		M.trace("restore.request", { operation = "temp_ascii", busy = busy, pending = pending })
 		pending = "temp_ascii"
 		flush()
 	end
 	driver.restore = function()
-		M.trace("restore.request", { operation = "restore", busy = busy, pending = pending })
 		pending = "restore"
 		flush()
 	end

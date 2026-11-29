@@ -131,14 +131,14 @@ The `state.lua` JSON report keeps every observer result (stdout, stderr, exit
 status and duration), its test stage, outstanding operations, Neovim version/PID,
 and driver notifications. Each Windows attempt also uploads its launcher transcript
 and an `IMSELECT_TRACE` JSONL timeline. The timeline records shared restore requests,
-queries and completions; WinIME target HWNDs, native message results/durations and
-immediate state readback after a successful set;
-and WSL worker startup, request/response, stderr, saved states and timeout/exit events.
+driver calls/completions and WinIME state readback after a successful set, plus WSL
+worker startup, sent requests, stdout/stderr, cancellation and exit. All tracing and
+extra readback live in `tests/native`; production drivers have no tracing hooks.
 The independent observer identifies window titles/classes/PIDs/threads and logs
 native message results, Windows errors, keyboard layout and IME state. Compare
 both sides' target HWNDs and timestamps before attributing failures to transport,
-focus changes or state propagation. `IMSELECT_TRACE=/path/to/trace.jsonl` enables
-these optional diagnostics locally; normal use does not write trace files.
+focus changes or state propagation. `IMSELECT_TRACE=/path/to/trace.jsonl` selects
+the native test harness's output file; it is not a plugin configuration option.
 
 Linux 使用隔离的 Xvfb/D-Bus 桌面和普通 Rime 配置，在输入前部署词库，不修改当前桌面。
 Windows/macOS 测试会改变前台输入法，应在专用测试会话运行。请先安装依赖；脚本不修改驱动、
@@ -157,12 +157,12 @@ Windows CI 校验固定 SHA-256 后，以 `/S` 静默安装官方小狼毫 0.17.
 
 `state.lua` 的 JSON 报告保留每次观察的 stdout、stderr、退出状态、耗时、测试阶段、
 未完成操作、Neovim 版本／PID，以及驱动通知。每次 Windows 测试还上传启动器 transcript
-和 `IMSELECT_TRACE` JSONL 时间线，记录公共恢复层请求、查询及完成；WinIME 的目标窗口、
-原生消息结果与耗时；WSL worker 的启动、收发、stderr、保存状态、超时与退出。
-WinIME 设置返回成功后还会立即读回状态，帮助区分写入未生效与后续状态被改回。
+和 `IMSELECT_TRACE` JSONL 时间线，记录 driver 调用与完成、WinIME 设置后的状态读回，
+以及 WSL worker 启动、请求、stdout／stderr、取消与退出。日志与额外读回均在
+`tests/native` 中实现，生产 driver 不含测试日志钩子。
 独立观察器记录窗口标题／类名／PID／线程、原生消息结果、Windows 错误码、键盘布局和
 IME 状态。应先对照两侧 HWND 与时间，再判断是传输、焦点变化还是状态生效延迟。
-本地可通过 `IMSELECT_TRACE=/path/to/trace.jsonl` 开启诊断，正常使用不写入日志文件。
+`IMSELECT_TRACE=/path/to/trace.jsonl` 指定原生测试入口的日志输出文件，不是插件配置项。
 
 ### Fcitx5 macOS (manual / 手动)
 

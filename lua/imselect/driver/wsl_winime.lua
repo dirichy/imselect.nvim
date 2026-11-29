@@ -25,30 +25,21 @@ public static class Imselect {
     static extern IntPtr SendMessageTimeoutW(IntPtr window, uint message,
         UIntPtr command, IntPtr value, uint flags, uint timeout, out UIntPtr result);
     static int[] saved;
-    static readonly bool tracing = Environment.GetEnvironmentVariable("IMSELECT_TRACE") != null;
-    static void Trace(string message) {
-        if (tracing) Console.Error.WriteLine(DateTime.UtcNow.ToString("O") + " " + message);
-    }
     static int Control(IntPtr window, uint command, int value) {
         UIntPtr result;
-        var started = System.Diagnostics.Stopwatch.StartNew();
         IntPtr status = SendMessageTimeoutW(window, 0x0283, new UIntPtr(command),
                 new IntPtr(value), 0x0022, 100, out result);
         int error = status == IntPtr.Zero ? Marshal.GetLastWin32Error() : 0;
-        Trace("control ime=" + window + " command=" + command + " value=" + value +
-            " status=" + status + " result=" + result + " error=" + error + " ms=" + started.Elapsed.TotalMilliseconds);
         if (status == IntPtr.Zero)
             throw new InvalidOperationException("IME control failed or timed out (Windows error " + error + ")");
         return unchecked((int)result.ToUInt64());
     }
     public static void Apply(string operation) {
-        Trace("apply " + operation + " saved=" + (saved == null ? "none" : saved[0] + ":" + saved[1]));
         if (operation == "restore" && saved == null) return;
         IntPtr foreground = GetForegroundWindow();
         if (foreground == IntPtr.Zero)
             throw new InvalidOperationException("No foreground window");
         IntPtr window = ImmGetDefaultIMEWnd(foreground);
-        Trace("target foreground=" + foreground + " ime=" + window);
         if (window == IntPtr.Zero)
             throw new InvalidOperationException("No foreground IME window");
         if (operation == "temp_ascii") {
@@ -74,7 +65,6 @@ while ($null -ne ($operation = [Console]::In.ReadLine())) {
         [Imselect]::Apply($operation)
         [Console]::Out.WriteLine('OK')
     } catch {
-        if ($env:IMSELECT_TRACE) { [Console]::Error.WriteLine($_.Exception.ToString()) }
         [Console]::Out.WriteLine('ERROR ' + ($_.Exception.Message -replace '[\r\n]', ' '))
     }
 }
@@ -109,7 +99,6 @@ M.setup = util.once(function(opts)
 	end
 
 	local function stop(message)
-		util.trace("wsl_winime.stop", { message = message, ready = ready, busy = busy, pending = pending })
 		if stopped then
 			return
 		end
@@ -124,7 +113,6 @@ M.setup = util.once(function(opts)
 	end
 
 	local function deadline(ms)
-		util.trace("wsl_winime.deadline", { timeout_ms = ms, ready = ready, busy = busy, pending = pending })
 		cancel_timer()
 		local current
 		current = vim.defer_fn(function()
@@ -141,7 +129,6 @@ M.setup = util.once(function(opts)
 			return
 		end
 		local operation = pending
-		util.trace("wsl_winime.send", { operation = operation })
 		pending, busy = nil, true
 		deadline(1000)
 		local ok, sent = pcall(vim.fn.chansend, job, operation .. "\n")
@@ -151,7 +138,6 @@ M.setup = util.once(function(opts)
 	end
 
 	local function receive(line)
-		util.trace("wsl_winime.receive", { line = line, ready = ready, busy = busy, pending = pending })
 		if stopped then
 			return
 		end
@@ -188,16 +174,11 @@ M.setup = util.once(function(opts)
 				end
 			end
 		end,
-		on_stderr = function(_, lines)
-			util.trace("wsl_winime.stderr", { lines = lines })
-		end,
-		on_exit = function(_, code, event)
-			util.trace("wsl_winime.exit", { code = code, kind = event })
+		on_exit = function()
 			job = nil
 			stop("worker exited")
 		end,
 	})
-	util.trace("wsl_winime.start", { command = command, job = job })
 	if job <= 0 then
 		stop("cannot start worker")
 	else
@@ -205,12 +186,10 @@ M.setup = util.once(function(opts)
 	end
 
 	M.temp_ascii = function()
-		util.trace("wsl_winime.request", { operation = "temp_ascii", busy = busy, pending = pending })
 		pending = "temp_ascii"
 		flush()
 	end
 	M.restore = function()
-		util.trace("wsl_winime.request", { operation = "restore", busy = busy, pending = pending })
 		pending = "restore"
 		flush()
 	end
