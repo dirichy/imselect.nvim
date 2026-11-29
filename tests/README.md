@@ -16,6 +16,22 @@ is changed. `syntax_latex.lua` needs a LaTeX parser; CI builds the pinned gramma
 `support/driver.lua` 中的模拟 driver，不依赖任何平台驱动，也不切换系统输入法。
 `syntax_latex.lua` 需要 LaTeX parser，CI 会构建固定版本。
 
+`restore_slow.lua` uses a test-only driver with random 200–800 ms query/write delays,
+while switching intents arrive every 5–25 ms. State writes take effect before their
+completion callbacks. It checks serialization, the final intent, and preservation
+of the original/manual input state through three request bursts. It never touches
+the system IME. The seed is printed on every run; failures also print the full event
+timeline. To replay the request plan and pseudorandom delays:
+
+`restore_slow.lua` 使用仅供测试的假 driver：查询／写入随机耗时 200–800 ms，
+切换请求每隔 5–25 ms 到来，写入先生效、之后才收到完成回调。
+通过三轮密集请求检查串行执行、最终意图，以及原始／手动输入状态的保留，不操作系统输入法。
+每次运行打印随机种子，失败时额外打印完整事件时间线。可固定种子重放请求计划和伪随机延迟：
+
+```sh
+IMSELECT_TEST_SEED=20261129 nvim --headless -u NONE -i NONE -l tests/restore_slow.lua
+```
+
 Each retained file has a distinct reason / 每个文件保留的理由：
 
 | Test | User scenario / 使用场景 |
@@ -25,10 +41,24 @@ Each retained file has a distinct reason / 每个文件保留的理由：
 | `syntax.lua` | Quotes, interpolation, injections and incomplete code / 引号、插值、注入语言和未完成代码的边界 |
 | `syntax_latex.lua` | Prose, formulas and text within formulas / 正文、公式和公式内文本 |
 | `buffer_switch.lua` | Switching buffers/filetypes updates input and preserves buffer overrides / 切换 buffer 或 filetype 更新输入法，保留 buffer 覆盖 |
-| `restore.lua` | Repeated ASCII requests, manual changes and retry after a failed restore / 重复请求、手动选择及恢复失败重试 |
+| `restore.lua` | Overlapping requests, latest intent, manual changes and failure retry / 请求交错、最新意图、手动选择及失败重试 |
 | `driver_selection.lua` | Selecting a usable driver and respecting user overrides / 选择可用驱动并尊重用户配置 |
 | `inspector.lua` | Scoped overrides, removal and buffer closure collection / 三层覆盖、移除和 buffer 闭包回收 |
+| `restore_slow.lua` | Slow asynchronous driver with random delays and dense intent changes / 慢速异步假驱动、随机延迟与密集意图变化 |
+| `wsl_winime_timeout.lua` | Queued stale deadlines cannot kill a new request; silent peers still time out / 旧超时回调不能误杀新请求，无应答仍会超时 |
 | `run.lua` | External commands fail, time out or finish asynchronously / 外部命令失败、超时和异步完成 |
+
+`wsl_winime_timeout.lua` substitutes a small Neovim subprocess for PowerShell, retaining real
+pipes, job callbacks and timers. It pauses normal callback delivery with a synchronous
+process wait until both an OK and its deadline are queued, then checks that the expired
+deadline cannot stop the next request. A silent-peer case verifies real timeouts.
+This tests WSL transport lifecycle, independently of the shared restoration helper;
+it does not exercise Windows input APIs.
+
+`wsl_winime_timeout.lua` 以小型 Neovim 子进程替代 PowerShell，保留真实管道、job 回调与定时器。
+通过同步等待子进程延后普通回调处理，使 OK 和超时回调同时排队，验证旧超时不能停止下一请求；
+另用无应答子进程确认真实超时仍然生效。它独立测试 WSL 传输生命周期，不经过公共恢复层，
+也不验证 Windows 输入法 API。
 
 Removed adapter mocks that repeated command arguments, private protocol details,
 query counts and shared restoration tests. Driver selection still stubs the OS and
@@ -43,12 +73,17 @@ executable availability because it tests environment selection, not native suppo
 Native tests call the driver directly, without mode or syntax policies. Each driver
 gets one round trip appropriate to its contract: state-based drivers switch to ASCII
 and restore; Neovide disables and re-enables IME input.
-Actual state comes from an OS observer. Neovide additionally checks literal input
+Observer commands complete through callbacks while Neovim processes normal events,
+so observation does not delay driver acknowledgements or deadline cancellation.
+State-based tests wait for driver callbacks as well as the OS observer, so an already
+matching state cannot hide an unfinished query. Actual state comes from an OS observer. Neovide additionally checks literal input
 and Chinese composition because its contract is an IME input gate. Loading a module or exiting successfully is not enough.
 
 CI 将原生驱动与普通回归分开运行。原生测试直接调用 driver，不加载模式或语法策略。
 每个驱动只测一条符合自身职责的主流程：状态型驱动切英文并恢复；Neovide 禁止并重新允许
-IME 输入。由系统观察器读取实际状态；Neovide 额外验证英文直输和中文组词，因为它负责 IME 输入开关。
+IME 输入。观察器命令通过回调完成，等待时继续处理普通事件，避免延迟驱动应答或超时取消。
+状态型测试同时等待驱动回调完成与系统观察结果，避免已有目标状态掩盖未完成查询。
+由系统观察器读取实际状态；Neovide 额外验证英文直输和中文组词，因为它负责 IME 输入开关。
 仅加载模块或命令退出成功不算通过。
 
 | Driver | Native environment / 原生环境 | Entry / 入口 |
@@ -59,8 +94,8 @@ IME 输入。由系统观察器读取实际状态；Neovide 额外验证英文�
 | `neovide` | Actual Neovide + Fcitx5 / 真实 Neovide | `python3 tests/native/linux.py neovide` |
 | `macism` | macOS built-in ABC/Pinyin + macism / 系统 ABC 与拼音 | `tests/native/state.lua`, `macos-control.swift` |
 | `im_select` | Windows console + US/Chinese keyboards + upstream executable / 真实控制台与上游程序 | `./tests/native/windows.ps1 im_select` |
-| `winime` | Windows console + Chinese IME / 真实控制台与中文输入法 | `./tests/native/windows.ps1 winime` |
-| `wsl_winime` | Ubuntu under WSL1 + Windows console + system PowerShell / WSL1 Ubuntu 与系统 PowerShell | `./tests/native/windows.ps1 wsl_winime` |
+| `winime` | Windows console + Weasel in CI / 真实控制台，CI 使用小狼毫 | `./tests/native/windows.ps1 winime` |
+| `wsl_winime` | Ubuntu under WSL1 + Windows console + Weasel + system PowerShell / WSL1 Ubuntu、小狼毫与系统 PowerShell | `./tests/native/windows.ps1 wsl_winime` |
 
 Neovide's native test checks the IME input path: first Chinese composition works,
 then disabling the gate gives literal ASCII, and after reopening the user's normal
@@ -78,20 +113,56 @@ foreground input method: run them in a dedicated test session. Install dependenc
 first; scripts never patch drivers, replace IME windows or silently skip missing tools.
 The workflow logs/reports expose unavailable prerequisites as failures.
 
+Windows CI runs each driver in three fresh terminals and preserves every result;
+any failed attempt fails the job. These are repeated measurements, not retries that
+turn a failure into a pass.
+Neovim download, checksum verification, extraction, Weasel download/installation,
+and input profile configuration use separate Actions steps so each duration is visible.
+Windows CI installs the official Weasel 0.17.4 installer with `/S`, verifying its pinned
+SHA-256, and uploads `weasel-install.log`. It enables only Weasel's Simplified Chinese
+TIP and US English, sets Weasel as the default, and selects its official `/toggleime`
+behavior so open/close controls the IME gate. The observer checks the configured TIP
+and default before preparing the real terminal state. No Windows language capability
+is installed. Installer completion is awaited separately from the persistent server.
+This changes the tested IME from Microsoft Pinyin to Weasel; passing results do not
+establish Microsoft Pinyin compatibility or resolve its earlier intermittent failure.
+
 The `state.lua` JSON report keeps every observer result (stdout, stderr, exit
-status and duration), its test stage, and driver notifications. For intermittent
-WSL failures, compare `restore` observations with `prepare` and check `messages`
-for worker startup/request timeouts. The Windows observer logs foreground/focus
-window handles, keyboard layout and IME state so focus changes can be identified.
+status and duration), its test stage, outstanding operations, Neovim version/PID,
+and driver notifications. Each Windows attempt also uploads its launcher transcript
+and an `IMSELECT_TRACE` JSONL timeline. The timeline records shared restore requests,
+driver calls/completions and WinIME state readback after a successful set, plus WSL
+worker startup, sent requests, stdout/stderr, cancellation and exit. All tracing and
+extra readback live in `tests/native`; production drivers have no tracing hooks.
+The independent observer identifies window titles/classes/PIDs/threads and logs
+native message results, Windows errors, keyboard layout and IME state. Compare
+both sides' target HWNDs and timestamps before attributing failures to transport,
+focus changes or state propagation. `IMSELECT_TRACE=/path/to/trace.jsonl` selects
+the native test harness's output file; it is not a plugin configuration option.
 
 Linux 使用隔离的 Xvfb/D-Bus 桌面和普通 Rime 配置，在输入前部署词库，不修改当前桌面。
 Windows/macOS 测试会改变前台输入法，应在专用测试会话运行。请先安装依赖；脚本不修改驱动、
 不伪造 IME 窗口，也不静默跳过缺失工具。缺少运行条件会明确失败并保留日志或报告。
 
-`state.lua` 的 JSON 报告保留每次观察的 stdout、stderr、退出状态、耗时、测试阶段，
-以及驱动通知。排查 WSL 间歇性失败时，对比 `restore` 与 `prepare` 的观察结果，
-检查 `messages` 中是否出现 worker 启动或请求超时。Windows 观察器记录前台与焦点窗口句柄、
-键盘布局和 IME 状态，用于识别焦点变化。
+Windows CI 对每个驱动启动三个独立终端，保留全部结果，任意一次失败都会使任务失败，
+不会通过重试把失败覆盖为成功。
+Neovim 下载、校验、解压、小狼毫下载／安装及输入配置分别使用独立的 Actions 步骤，
+可直接查看各段耗时。
+Windows CI 校验固定 SHA-256 后，以 `/S` 静默安装官方小狼毫 0.17.4，上传
+`weasel-install.log`。仅启用小狼毫简体中文 TIP 和美式英文，将小狼毫设为默认输入法，
+并使用官方 `/toggleime` 行为，让开关控制 IME 输入门。观察器在准备真实终端状态前检查
+配置中的 TIP 和默认项。不安装 Windows 语言组件，且只等待安装器，不等待常驻服务退出。
+这会将被测输入法从微软拼音改为小狼毫；通过不能证明微软拼音兼容性，也不代表此前的
+微软拼音间歇性失败已经解决。
+
+`state.lua` 的 JSON 报告保留每次观察的 stdout、stderr、退出状态、耗时、测试阶段、
+未完成操作、Neovim 版本／PID，以及驱动通知。每次 Windows 测试还上传启动器 transcript
+和 `IMSELECT_TRACE` JSONL 时间线，记录 driver 调用与完成、WinIME 设置后的状态读回，
+以及 WSL worker 启动、请求、stdout／stderr、取消与退出。日志与额外读回均在
+`tests/native` 中实现，生产 driver 不含测试日志钩子。
+独立观察器记录窗口标题／类名／PID／线程、原生消息结果、Windows 错误码、键盘布局和
+IME 状态。应先对照两侧 HWND 与时间，再判断是传输、焦点变化还是状态生效延迟。
+`IMSELECT_TRACE=/path/to/trace.jsonl` 指定原生测试入口的日志输出文件，不是插件配置项。
 
 ### Fcitx5 macOS (manual / 手动)
 
