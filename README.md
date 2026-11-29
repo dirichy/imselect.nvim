@@ -83,6 +83,7 @@ Write a Chinese string, add comments, calculate a value in ASCII, and append ano
 | Markdown inline code | ASCII |
 | LaTeX prose | Restore |
 | LaTeX math | ASCII |
+| LaTeX command names, including built-in and custom commands (also immediately after the name) | ASCII |
 | LaTeX `\text{...}` | Restore |
 | HTML/Vue text and quoted attributes | Restore |
 

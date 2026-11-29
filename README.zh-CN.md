@@ -83,6 +83,7 @@ require("imselect").setup()
 | Markdown 行内代码 | ASCII |
 | LaTeX 正文 | 恢复输入法 |
 | LaTeX 公式 | ASCII |
+| LaTeX 内置及自定义命令名（包括紧接命令名末尾的位置） | ASCII |
 | LaTeX `\text{...}` | 恢复输入法 |
 | HTML/Vue 文本和带引号的属性值 | 恢复输入法 |
 

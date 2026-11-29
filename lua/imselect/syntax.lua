@@ -46,6 +46,8 @@ local languages = {
 		asy_environment = false,
 		asydef_environment = false,
 		source_code = false,
+		command_name = false,
+		todo_command_name = false,
 	},
 }
 
@@ -91,6 +93,21 @@ function M.in_text(buffer)
 		return true
 	end
 	local root = tree:root()
+	-- Typing immediately after a LaTeX command name continues that command.
+	if language_tree:lang() == "latex" and col > 0 then
+		local left = root:descendant_for_range(row, col - 1, row, col - 1)
+		if left then
+			local kind = left:type()
+			-- Built-in commands are anonymous tokens; exclude math delimiters like \).
+			if
+				kind == "command_name"
+				or kind == "todo_command_name"
+				or (not left:named() and kind:match("^\\[A-Za-z@]"))
+			then
+				return false
+			end
+		end
+	end
 	local node = root:named_descendant_for_range(unpack(range))
 	if in_text(node, language_tree:lang()) then
 		return true
