@@ -9,13 +9,12 @@ function M.temp_ascii() end
 function M.restore() end
 
 --- Alternative to temp_ascii/restore: query and set the driver's opaque state.
----@param callback? fun(state: Imselect.State?, err:string?) Optional asynchronous query.
----@return Imselect.State
----@overload fun(callback:fun(state:Imselect.State?,err:string?)):vim.SystemObj
-function M.get_state(callback) end
+---@param done fun(state:Imselect.State?, err:string?) Complete exactly once; may run immediately.
+function M.get_state(done) end
 
 ---@param state Imselect.State
-function M.set_state(state) end
+---@param done fun(err?:string) Complete exactly once after setting the state.
+function M.set_state(state, done) end
 
 --- setup driver
 ---@param opts table

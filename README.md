@@ -107,6 +107,11 @@ Context detection depends on the language parser; incomplete syntax can affect t
 | `winime` | Windows | Native Neovim with LuaJIT |
 | `wsl` | WSL | Windows PowerShell (`powershell.exe`), with WSL interop enabled |
 
+Command drivers (`fcitx`, `macism`, `im_select`) query and switch asynchronously.
+Switching requests are serialized internally; rapid context changes keep only the
+latest pending request. Native FFI drivers still block during their system calls.
+Custom drivers use [completion callbacks](docs/extending.md#custom-drivers).
+
 ### Automatic driver selection
 
 By default, imselect selects drivers in the following order:

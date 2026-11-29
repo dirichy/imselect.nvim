@@ -1,5 +1,5 @@
 local util = require("imselect.util")
----@type Imselect.Driver
+---@class Imselect.Fcitx: Imselect.Driver
 local M = {}
 M.ascii_state = false
 local fcitx_remote
@@ -12,25 +12,22 @@ function M.find_command()
 	return util.find_executable(candidates[vim.uv.os_uname().sysname] or { "fcitx5-remote" })
 end
 
-M.setup = util.once(function(opts)
+M.setup = util.once(function()
 	fcitx_remote = M.find_command()
 	return M
 end)
-M.set_state = function(state)
-	util.run({ fcitx_remote, state and "-o" or "-c" })
+function M.set_state(state, done)
+	util.run({ fcitx_remote, state and "-o" or "-c" }, function(_, err)
+		done(err)
+	end)
 end
----@param callback? fun(state:boolean?,err:string?) Optional asynchronous query.
----@return boolean
----@overload fun(callback:fun(state:boolean?,err:string?)):vim.SystemObj
-function M.get_state(callback)
-	if not callback then
-		return util.run({ fcitx_remote }) == "2"
-	end
-	return util.run({ fcitx_remote }, function(output, err)
+
+function M.get_state(done)
+	util.run({ fcitx_remote }, function(output, err)
 		if output == nil then
-			return callback(nil, err)
+			return done(nil, err)
 		end
-		return callback(output == "2")
+		done(output == "2")
 	end)
 end
 return M

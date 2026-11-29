@@ -69,11 +69,20 @@ A driver module exports `setup(opts)` and returns either a state-based driver:
 
 ```lua
 {
-    ascii_state = ...,
-    get_state = function() ... end,
-    set_state = function(state) ... end,
+    ascii_state = "ascii",
+    get_state = function(done)
+        require("imselect.util").run({ "my-im", "get" }, done)
+    end,
+    set_state = function(state, done)
+        require("imselect.util").run({ "my-im", "set", state }, function(_, err)
+            done(err)
+        end)
+    end,
 }
 ```
+
+Here `my-im` is a placeholder command whose `get` prints a state string and `set`
+accepts one; replace it and `ascii_state` with your input method commands.
 
 Or a driver that manages temporary input states directly:
 
@@ -85,15 +94,35 @@ Or a driver that manages temporary input states directly:
 ```
 
 State-based drivers automatically receive the shared state restoration mechanism.
+Call `done` exactly once, on Neovim's main loop; immediate completion is allowed.
+A query returns its state through `done(state)` (including `false`); failures use
+`done(nil, err)`. Setters use `done()` on success and `done(err)` on failure.
+Do not return a state or throw operational errors. The driver needs no queue or saved state.
+For external commands, `require("imselect.util").run(args, callback)` runs asynchronously,
+trims stdout, reports errors through `callback(output, err)`, and schedules completion
+on the main loop. Setters should forward only `err` to `done`.
+
+The shared helper serializes complete query/save/switch and restore operations, retaining
+only the latest pending intent. A restore requested during a query skips the obsolete
+ASCII write. An already started write finishes before the next operation begins.
+Repeated ASCII requests recheck manual changes; a successful restore clears saved state,
+while failures report an error and retain it for a later request. There is no automatic retry.
+The command drivers (`fcitx`, `macism`, `im_select`) do not wait for child processes.
+The native FFI drivers (`fcitx_dbus`, `fcitx_macos_direct`, `winime`) use the same callback
+contract but still block inside their native calls. Scheduling a synchronous call would
+not remove that blocking.
+
+Migration: `get_state()` and `set_state(state)` are now callback-only. The optional
+callback/synchronous overload of `util.run` has also been removed.
 
 Built-in `neovide`, `kitty`, and `wsl` drivers provide `temp_ascii`/`restore` directly. Neovide disables/re-enables IME input without saving the gate state; Kitty delegates temporary switching and restoration to its external controller. WSL delegates state ownership to a persistent PowerShell worker, including IME open status and conversion mode; its asynchronous transport serializes requests and keeps only the latest pending intent. The `fcitx`, `fcitx_dbus`, `fcitx_macos_direct`, `macism`, `im_select`, and `winime` drivers use the shared state restoration mechanism.
 
 The Linux `fcitx_dbus` driver uses LuaJIT FFI and a private libdbus session connection.
 It calls Fcitx 5 Controller1 `State`/`Activate`/`Deactivate`, matching `fcitx5-remote`.
 The driver owns connection cleanup and reconnects after a bus disconnect on the next call;
-Fcitx restarts use the same well-known service name. Errors propagate to the caller,
-and synchronous calls have a 1000 ms reply timeout. No event-loop integration or
-state cache is needed.
+Fcitx restarts use the same well-known service name. Errors complete through the callback;
+the underlying synchronous calls have a 1000 ms reply timeout. There is no event-loop
+integration or state cache.
 
 The experimental `fcitx_macos_direct` driver mirrors the macOS wrappers: Carbon checks for an input
 source ID prefixed with `org.fcitx.inputmethod.Fcitx5.`, while libcurl sends empty
@@ -174,11 +203,20 @@ Buffer 覆盖在卸载、`:bdelete` 或 filetype 改变后仍保留，wipe 时�
 
 ```lua
 {
-    ascii_state = ...,
-    get_state = function() ... end,
-    set_state = function(state) ... end,
+    ascii_state = "ascii",
+    get_state = function(done)
+        require("imselect.util").run({ "my-im", "get" }, done)
+    end,
+    set_state = function(state, done)
+        require("imselect.util").run({ "my-im", "set", state }, function(_, err)
+            done(err)
+        end)
+    end,
 }
 ```
+
+这里的 `my-im` 是示例命令，`get` 输出状态字符串，`set` 接收状态；
+请替换为实际输入法命令及对应的 `ascii_state`。
 
 或返回自行管理临时输入状态的驱动：
 
@@ -190,13 +228,31 @@ Buffer 覆盖在卸载、`:bdelete` 或 filetype 改变后仍保留，wipe 时�
 ```
 
 基于状态的驱动会自动接入公共状态恢复机制。
+每次操作必须在 Neovim 主循环上调用一次 `done`，允许立即完成。
+查询成功调用 `done(state)`（`false` 也是有效状态），失败调用 `done(nil, err)`；
+设置成功调用 `done()`，失败调用 `done(err)`。不要返回状态或抛出操作错误。
+驱动不需要排队或保存恢复状态。
+外部命令可以使用 `require("imselect.util").run(args, callback)`：异步执行，
+去除 stdout 首尾空白，通过 `callback(output, err)` 返回结果，并在主循环调度回调。
+设置操作只需将 `err` 转交给 `done`。
+
+公共恢复层串行执行完整的查询／保存／切换和恢复操作，执行期间只保留最新待处理意图。
+查询期间收到恢复请求时跳过过期的 ASCII 写入；已开始的写入会先完成，再执行下一操作。
+重复 ASCII 请求会重新检查手动选择；恢复成功后清除保存状态，失败则报告错误并保留状态，
+供后续请求重试，不自动重试。
+命令型驱动（`fcitx`、`macism`、`im_select`）不等待子进程完成；
+原生 FFI 驱动（`fcitx_dbus`、`fcitx_macos_direct`、`winime`）使用相同回调接口，
+但底层原生调用仍会阻塞。通过调度执行同步调用不能消除这种阻塞。
+
+迁移：`get_state()` 和 `set_state(state)` 现在必须传入完成回调；
+`util.run` 原有的可选回调／同步重载也已移除。
 
 内置的 `neovide`、`kitty` 和 `wsl` 驱动直接提供 `temp_ascii`/`restore`。Neovide 关闭／重新允许 IME 输入，不保存开关状态；Kitty 将临时切换与恢复交给外部控制器。WSL 由常驻 PowerShell 进程保存 IME 开关和转换状态，异步传输串行处理请求，只保留最新的待处理意图。`fcitx`、`fcitx_dbus`、`fcitx_macos_direct`、`macism`、`im_select` 和 `winime` 驱动使用公共状态恢复机制。
 
 Linux `fcitx_dbus` 驱动通过 LuaJIT FFI 复用私有 libdbus 会话连接，调用 Fcitx 5
 Controller1 的 `State`／`Activate`／`Deactivate`，与 `fcitx5-remote` 语义一致。
 连接由驱动清理；总线断开后在下次调用时重连，Fcitx 重启通过固定服务名重新定位。
-错误向调用方传播，同步调用等待回复的超时为 1000 ms，无需接入事件循环或缓存状态。
+错误通过回调报告；底层同步调用等待回复的超时为 1000 ms，目前没有接入事件循环或缓存状态。
 
 实验性 `fcitx_macos_direct` 驱动保留 macOS wrapper 的语义：Carbon 检查系统输入源 ID 是否以
 `org.fcitx.inputmethod.Fcitx5.` 开头，libcurl 向 `/remote/`、`/remote/c`、

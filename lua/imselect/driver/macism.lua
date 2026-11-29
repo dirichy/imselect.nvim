@@ -12,19 +12,18 @@ M.setup = util.once(function(opts)
 	return M
 end)
 
-M.set_state = function(state)
-	util.run({ cmd, state })
+function M.set_state(state, done)
+	util.run({ cmd, state }, function(_, err)
+		done(err)
+	end)
 end
-M.get_state = function(callback)
-	if not callback then
-		local state = util.run({ cmd })
+
+function M.get_state(done)
+	util.run({ cmd }, function(state, err)
 		if state == "" then
-			error("imselect: macism could not query the input source")
+			return done(nil, "imselect: macism could not query the input source")
 		end
-		return state
-	end
-	return util.run({ cmd }, function(state, err)
-		return callback(state ~= "" and state or nil, err)
+		done(state, err)
 	end)
 end
 return M

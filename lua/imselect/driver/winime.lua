@@ -4,6 +4,7 @@ local M = {}
 M.ascii_state = false
 local user32
 local imm32
+local kernel32
 
 M.setup = util.once(function()
 	if ffi.os ~= "Windows" then
@@ -16,6 +17,7 @@ M.setup = util.once(function()
 			void *hwndMenuOwner, *hwndMoveSize, *hwndCaret;
 			int32_t rcCaret[4];
 		} ImselectGUIThreadInfo;
+		uint32_t __stdcall GetLastError(void);
 		int __stdcall GetGUIThreadInfo(uint32_t thread, ImselectGUIThreadInfo *info);
 		void *__stdcall ImmGetDefaultIMEWnd(void *window);
 		intptr_t __stdcall SendMessageTimeoutW(void *window, uint32_t message,
@@ -24,6 +26,7 @@ M.setup = util.once(function()
 	]])
 	user32 = ffi.load("user32")
 	imm32 = ffi.load("imm32")
+	kernel32 = ffi.load("kernel32")
 	return M
 end)
 
@@ -50,18 +53,30 @@ local function control(command, value)
 	end
 	local result = ffi.new("uintptr_t[1]")
 	-- WM_IME_CONTROL, SMTO_ABORTIFHUNG | SMTO_ERRORONEXIT, 100 ms delivery timeout.
-	if user32.SendMessageTimeoutW(ime, 0x0283, command, value or 0, 0x0022, 100, result) == 0 then
-		error("imselect: IME control failed or timed out")
+	local status = user32.SendMessageTimeoutW(ime, 0x0283, command, value or 0, 0x0022, 100, result)
+	local last_error = status == 0 and tonumber(kernel32.GetLastError()) or nil
+	if status == 0 then
+		error("imselect: IME control failed or timed out (Windows error " .. last_error .. ")")
 	end
 	return tonumber(result[0])
 end
 
-function M.get_state()
-	return control(0x0005) ~= 0 -- IMC_GETOPENSTATUS
+-- The native call still blocks; completion may run immediately.
+function M.get_state(done)
+	local ok, result = pcall(function()
+		return control(0x0005) ~= 0
+	end)
+	if not ok then
+		return done(nil, tostring(result))
+	end
+	done(result)
 end
 
-function M.set_state(state)
-	control(0x0006, state and 1 or 0) -- IMC_SETOPENSTATUS
+function M.set_state(state, done)
+	local ok, err = pcall(function()
+		control(0x0006, state and 1 or 0)
+	end)
+	done(not ok and tostring(err) or nil)
 end
 
 return M

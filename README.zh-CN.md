@@ -107,6 +107,10 @@ Markdown 代码块中，代码使用 ASCII，注释和字符串仍可使用中�
 | `winime` | Windows | 带 LuaJIT 的原生 Windows Neovim |
 | `wsl` | WSL | Windows 自带的 `powershell.exe`，需启用 WSL 互操作 |
 
+命令型驱动（`fcitx`、`macism`、`im_select`）异步查询和切换。
+内部串行执行切换，快速变化时只保留最新待处理请求；原生 FFI 驱动的系统调用仍会阻塞。
+自定义驱动使用[完成回调](docs/extending.md#自定义驱动)。
+
 ### 自动选择驱动
 
 默认按以下顺序选择：

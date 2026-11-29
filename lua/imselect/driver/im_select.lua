@@ -12,16 +12,22 @@ M.setup = util.once(function(opts)
 	return M
 end)
 
-function M.get_state()
-	local current = util.run({ command })
-	if not current:match("^%d+$") then
-		error("imselect: im-select returned an invalid layout ID: " .. current)
-	end
-	return current
+function M.get_state(done)
+	util.run({ command }, function(current, err)
+		if current == nil then
+			return done(nil, err)
+		end
+		if not current:match("^%d+$") then
+			return done(nil, "imselect: im-select returned an invalid layout ID: " .. current)
+		end
+		done(current)
+	end)
 end
 
-function M.set_state(state)
-	util.run({ command, state })
+function M.set_state(state, done)
+	util.run({ command, state }, function(_, err)
+		done(err)
+	end)
 end
 
 return M
