@@ -115,7 +115,7 @@ not remove that blocking.
 Migration: `get_state()` and `set_state(state)` are now callback-only. The optional
 callback/synchronous overload of `util.run` has also been removed.
 
-Built-in `neovide`, `kitty`, and `wsl` drivers provide `temp_ascii`/`restore` directly. Neovide disables/re-enables IME input without saving the gate state; Kitty delegates temporary switching and restoration to its external controller. WSL delegates state ownership to a persistent PowerShell worker, including IME open status and conversion mode; its asynchronous transport serializes requests and keeps only the latest pending intent. The `fcitx`, `fcitx_dbus`, `fcitx_macos_direct`, `macism`, `im_select`, and `winime` drivers use the shared state restoration mechanism.
+Built-in `neovide`, `kitty`, and `wsl_winime` drivers provide `temp_ascii`/`restore` directly. Neovide disables/re-enables IME input without saving the gate state; Kitty delegates temporary switching and restoration to its external controller. WSL delegates state ownership to a persistent PowerShell worker, including IME open status and conversion mode; its asynchronous transport serializes requests and keeps only the latest pending intent. The `fcitx`, `fcitx_dbus`, `fcitx_macos_direct`, `macism`, `im_select`, and `winime` drivers use the shared state restoration mechanism.
 
 The Linux `fcitx_dbus` driver uses LuaJIT FFI and a private libdbus session connection.
 It calls Fcitx 5 Controller1 `State`/`Activate`/`Deactivate`, matching `fcitx5-remote`.
@@ -247,7 +247,7 @@ Buffer 覆盖在卸载、`:bdelete` 或 filetype 改变后仍保留，wipe 时�
 迁移：`get_state()` 和 `set_state(state)` 现在必须传入完成回调；
 `util.run` 原有的可选回调／同步重载也已移除。
 
-内置的 `neovide`、`kitty` 和 `wsl` 驱动直接提供 `temp_ascii`/`restore`。Neovide 关闭／重新允许 IME 输入，不保存开关状态；Kitty 将临时切换与恢复交给外部控制器。WSL 由常驻 PowerShell 进程保存 IME 开关和转换状态，异步传输串行处理请求，只保留最新的待处理意图。`fcitx`、`fcitx_dbus`、`fcitx_macos_direct`、`macism`、`im_select` 和 `winime` 驱动使用公共状态恢复机制。
+内置的 `neovide`、`kitty` 和 `wsl_winime` 驱动直接提供 `temp_ascii`/`restore`。Neovide 关闭／重新允许 IME 输入，不保存开关状态；Kitty 将临时切换与恢复交给外部控制器。WSL 由常驻 PowerShell 进程保存 IME 开关和转换状态，异步传输串行处理请求，只保留最新的待处理意图。`fcitx`、`fcitx_dbus`、`fcitx_macos_direct`、`macism`、`im_select` 和 `winime` 驱动使用公共状态恢复机制。
 
 Linux `fcitx_dbus` 驱动通过 LuaJIT FFI 复用私有 libdbus 会话连接，调用 Fcitx 5
 Controller1 的 `State`／`Activate`／`Deactivate`，与 `fcitx5-remote` 语义一致。

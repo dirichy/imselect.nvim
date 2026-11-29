@@ -117,9 +117,9 @@ to mode-aware switching.
 
 See [syntax.lua](../lua/imselect/syntax.lua) for node rules and boundary handling.
 
-## WSL PowerShell 驱动 / WSL PowerShell driver
+## WSL WinIME 驱动 / WSL WinIME driver
 
-`wsl` 驱动将输入法状态保存在常驻 Windows PowerShell 进程中，包含 IME 开关和转换模式。
+`wsl_winime` 驱动将输入法状态保存在常驻 Windows PowerShell 进程中，包含 IME 开关和转换模式。
 进程启动时通过 `Add-Type` 编译 Windows API 绑定。Neovim 端异步发送请求，每次只允许
 一个请求在途，等待期间只保留最新意图；初始化完成前也只保留最新请求，不阻塞编辑。
 
@@ -130,10 +130,10 @@ Windows API 操作失败时保留恢复状态，供后续请求重试。进程�
 仅关闭 timer 无法撤回已经排队的回调。
 
 默认先从 WSL 的 `PATH` 查找 `powershell.exe`，再检查
-`/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe`；显式配置 `wsl.command`
+`/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe`；显式配置 `wsl_winime.command`
 时只检查指定路径。自动驱动选择仍优先使用 `im_select`。
 
-The `wsl` driver keeps IME open status and conversion mode in a persistent Windows
+The `wsl_winime` driver keeps IME open status and conversion mode in a persistent Windows
 PowerShell process. Startup compiles the Windows API bindings with `Add-Type`.
 Neovim sends requests asynchronously, with one request in flight and only the latest
 pending intent retained, including during startup.
@@ -149,7 +149,7 @@ could otherwise kill the next request after an acknowledgement.
 
 Executable discovery checks WSL's `PATH`, then
 `/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe`. An explicit
-`wsl.command` overrides both locations. Automatic driver selection prefers
+`wsl_winime.command` overrides both locations. Automatic driver selection prefers
 `im_select` over this driver.
 
 ## 与带 ID 请求的关系 / Relationship to requests with IDs

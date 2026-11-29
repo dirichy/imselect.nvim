@@ -103,13 +103,13 @@ M.setup = util.once(function(opts)
 		if not warned then
 			warned = true
 			vim.schedule(function()
-				vim.notify("imselect: WSL PowerShell: " .. message, vim.log.levels.WARN)
+				vim.notify("imselect: wsl_winime: " .. message, vim.log.levels.WARN)
 			end)
 		end
 	end
 
 	local function stop(message)
-		util.trace("wsl.stop", { message = message, ready = ready, busy = busy, pending = pending })
+		util.trace("wsl_winime.stop", { message = message, ready = ready, busy = busy, pending = pending })
 		if stopped then
 			return
 		end
@@ -124,7 +124,7 @@ M.setup = util.once(function(opts)
 	end
 
 	local function deadline(ms)
-		util.trace("wsl.deadline", { timeout_ms = ms, ready = ready, busy = busy, pending = pending })
+		util.trace("wsl_winime.deadline", { timeout_ms = ms, ready = ready, busy = busy, pending = pending })
 		cancel_timer()
 		local current
 		current = vim.defer_fn(function()
@@ -141,7 +141,7 @@ M.setup = util.once(function(opts)
 			return
 		end
 		local operation = pending
-		util.trace("wsl.send", { operation = operation })
+		util.trace("wsl_winime.send", { operation = operation })
 		pending, busy = nil, true
 		deadline(1000)
 		local ok, sent = pcall(vim.fn.chansend, job, operation .. "\n")
@@ -151,7 +151,7 @@ M.setup = util.once(function(opts)
 	end
 
 	local function receive(line)
-		util.trace("wsl.receive", { line = line, ready = ready, busy = busy, pending = pending })
+		util.trace("wsl_winime.receive", { line = line, ready = ready, busy = busy, pending = pending })
 		if stopped then
 			return
 		end
@@ -189,15 +189,15 @@ M.setup = util.once(function(opts)
 			end
 		end,
 		on_stderr = function(_, lines)
-			util.trace("wsl.stderr", { lines = lines })
+			util.trace("wsl_winime.stderr", { lines = lines })
 		end,
 		on_exit = function(_, code, event)
-			util.trace("wsl.exit", { code = code, kind = event })
+			util.trace("wsl_winime.exit", { code = code, kind = event })
 			job = nil
 			stop("worker exited")
 		end,
 	})
-	util.trace("wsl.start", { command = command, job = job })
+	util.trace("wsl_winime.start", { command = command, job = job })
 	if job <= 0 then
 		stop("cannot start worker")
 	else
@@ -205,12 +205,12 @@ M.setup = util.once(function(opts)
 	end
 
 	M.temp_ascii = function()
-		util.trace("wsl.request", { operation = "temp_ascii", busy = busy, pending = pending })
+		util.trace("wsl_winime.request", { operation = "temp_ascii", busy = busy, pending = pending })
 		pending = "temp_ascii"
 		flush()
 	end
 	M.restore = function()
-		util.trace("wsl.request", { operation = "restore", busy = busy, pending = pending })
+		util.trace("wsl_winime.request", { operation = "restore", busy = busy, pending = pending })
 		pending = "restore"
 		flush()
 	end

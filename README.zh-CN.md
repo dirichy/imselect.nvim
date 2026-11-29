@@ -105,7 +105,7 @@ Markdown 代码块中，代码使用 ASCII，注释和字符串仍可使用中�
 | `kitty` | 本地或远程 Kitty 会话 | 本地 Kitty watcher |
 | `im_select` | Windows、WSL | `im-select.exe` |
 | `winime` | Windows | 带 LuaJIT 的原生 Windows Neovim |
-| `wsl` | WSL | Windows 自带的 `powershell.exe`，需启用 WSL 互操作 |
+| `wsl_winime` | WSL | Windows 自带的 `powershell.exe`，需启用 WSL 互操作 |
 
 命令型驱动（`fcitx`、`macism`、`im_select`）异步查询和切换。
 内部串行执行切换，快速变化时只保留最新待处理请求；原生 FFI 驱动的系统调用仍会阻塞。
@@ -117,7 +117,7 @@ Markdown 代码块中，代码使用 ASCII，注释和字符串仍可使用中�
 
 - Neovide 会话：`neovide`
 - SSH 会话：`kitty`
-- WSL：`im_select`，其次 `wsl`（PowerShell）
+- WSL：`im_select`，其次 `wsl_winime`（PowerShell）
 - Linux：`fcitx`
 - macOS：`fcitx`，其次 `macism`
 - Windows：`im_select`，其次 `winime`
@@ -267,11 +267,14 @@ require("imselect").setup({
 
 ### WSL
 
+原 `wsl` 驱动已更名为 `wsl_winime`：显式指定驱动时请更新名称，
+同时将 setup 中的 `wsl` 配置表改为 `wsl_winime`。
+
 默认控制 Windows 宿主输入法：优先使用 `im-select.exe`，未安装时自动使用系统 PowerShell。
 启用 WSL 的 Windows 程序互操作后，无需额外配置。
 
 自定义程序路径使用 WSL 路径：`im_select.command` 指定 `im-select.exe`，
-`wsl.command` 指定 PowerShell。需要直接使用 PowerShell 时，设置 `driver = "wsl"`。
+`wsl_winime.command` 指定 PowerShell。需要直接使用 PowerShell 时，设置 `driver = "wsl_winime"`。
 若在 WSLg 中使用 Linux 输入法，设置 `driver = "fcitx"`。
 
 **注意：** WSL 支持尚待实机验证。

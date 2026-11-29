@@ -1,7 +1,7 @@
 vim.opt.rtp:prepend(vim.fn.getcwd())
-local names = { "fcitx", "macism", "im_select", "winime", "wsl", "kitty", "neovide" }
+local names = { "fcitx", "macism", "im_select", "winime", "wsl_winime", "kitty", "neovide" }
 local finders = {}
-for _, name in ipairs({ "fcitx", "macism", "im_select", "wsl" }) do
+for _, name in ipairs({ "fcitx", "macism", "im_select", "wsl_winime" }) do
 	finders[name] = require("imselect.driver." .. name).find_command
 end
 local available, selected, setups
@@ -41,7 +41,7 @@ for _, case in ipairs({
 		name = "WSL controls Windows even with Linux fcitx installed",
 		wsl = true,
 		commands = { "powershell.exe", "fcitx5-remote" },
-		expected = "wsl",
+		expected = "wsl_winime",
 	},
 	{
 		name = "WSL prefers an installed im-select",
@@ -53,7 +53,7 @@ for _, case in ipairs({
 		name = "WSL without Windows PATH",
 		wsl = true,
 		commands = { "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" },
-		expected = "wsl",
+		expected = "wsl_winime",
 	},
 	{
 		name = "custom executable path with spaces",

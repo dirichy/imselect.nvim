@@ -24,12 +24,12 @@ rawset(vim.fn, "jobstart", function(_, opts)
 		exit(job, code, event)
 	end
 	return jobstart(
-		{ vim.v.progpath, "--headless", "-u", "NONE", "-i", "NONE", "-l", "tests/support/wsl_worker.lua" },
+		{ vim.v.progpath, "--headless", "-u", "NONE", "-i", "NONE", "-l", "tests/support/wsl_winime_worker.lua" },
 		opts
 	)
 end)
 local function record_message(message, level, opts)
-	if message:find("imselect: WSL PowerShell:", 1, true) then
+	if message:find("imselect: wsl_winime:", 1, true) then
 		messages[#messages + 1] = message
 	else
 		notify(message, level, opts)
@@ -39,8 +39,8 @@ vim.notify = record_message
 
 local function setup()
 	ready, replies, exited, messages = false, 0, false, {}
-	package.loaded["imselect.driver.wsl"] = nil
-	local driver = require("imselect.driver.wsl").setup({ command = vim.v.progpath })
+	package.loaded["imselect.driver.wsl_winime"] = nil
+	local driver = require("imselect.driver.wsl_winime").setup({ command = vim.v.progpath })
 	assert(vim.wait(3000, function()
 		return ready or exited
 	end))
@@ -87,4 +87,4 @@ assert(replies == 0 and messages[1]:find("request timed out", 1, true), "a silen
 stop()
 rawset(vim.fn, "jobstart", jobstart)
 vim.notify = notify
-print("wsl timeout: OK")
+print("wsl_winime timeout: OK")

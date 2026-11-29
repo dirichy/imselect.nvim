@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('im_select', 'winime', 'wsl')][string]$Driver,
+    [ValidateSet('im_select', 'winime', 'wsl_winime')][string]$Driver,
     [ValidateSet('prepare', 'get')][string]$Action
 )
 $ErrorActionPreference = 'Stop'

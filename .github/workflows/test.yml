@@ -160,7 +160,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        driver: [im_select, winime, wsl]
+        driver: [im_select, winime, wsl_winime]
     defaults:
       run:
         shell: pwsh
@@ -208,17 +208,21 @@ jobs:
           Expand-Archive $archive -DestinationPath $env:RUNNER_TEMP
           "$env:RUNNER_TEMP/nvim-win64/bin" >> $env:GITHUB_PATH
           "$pwd/.dev/im-select/win/out/x64" >> $env:GITHUB_PATH
-      - name: Install Chinese basic typing component
+      - name: Install Chinese basic typing component with DISM
         run: |
-          $capability = Add-WindowsCapability -Online -Name 'Language.Basic~~~zh-CN~0.0.1.0'
-          if ($capability.RestartNeeded) { throw 'Chinese IME installation requires a reboot; this runner cannot provide a ready desktop' }
+          $installLog = Join-Path $pwd '.dev/native/chinese-basic-install.log'
+          New-Item -ItemType Directory -Force (Split-Path $installLog) | Out-Null
+          dism.exe /Online /Add-Capability /CapabilityName:Language.Basic~~~zh-CN~0.0.1.0 /NoRestart "/LogPath:$installLog"
+          $installExitCode = $LASTEXITCODE
+          if ($installExitCode -eq 3010) { throw 'Chinese IME installation requires a reboot; this runner cannot provide a ready desktop' }
+          if ($installExitCode -ne 0) { throw "Chinese IME installation failed with exit code $installExitCode" }
       - name: Configure English and Chinese input methods
         run: |
           $languages = New-WinUserLanguageList 'en-US'
           $languages.Add('zh-CN')
           Set-WinUserLanguageList $languages -Force
       - name: Prepare Ubuntu under WSL1
-        if: matrix.driver == 'wsl'
+        if: matrix.driver == 'wsl_winime'
         run: |
           $archive = Join-Path $env:RUNNER_TEMP 'ubuntu.tar.gz'
           Invoke-WebRequest 'https://cloud-images.ubuntu.com/wsl/releases/24.04/current/ubuntu-noble-wsl-amd64-24.04lts.rootfs.tar.gz' -OutFile $archive

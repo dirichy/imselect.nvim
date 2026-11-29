@@ -92,6 +92,12 @@ function M.set_state(state, done)
 	local ok, err = pcall(function()
 		control(0x0006, state and 1 or 0)
 	end)
+	if ok and vim.env.IMSELECT_TRACE then
+		-- Distinguish an ineffective write from a state change after the native call.
+		M.get_state(function(actual, query_err)
+			util.trace("winime.readback", { expected = state, actual = actual, error = query_err })
+		end)
+	end
 	done(not ok and tostring(err) or nil)
 end
 

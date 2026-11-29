@@ -45,17 +45,17 @@ Each retained file has a distinct reason / 每个文件保留的理由：
 | `driver_selection.lua` | Selecting a usable driver and respecting user overrides / 选择可用驱动并尊重用户配置 |
 | `inspector.lua` | Scoped overrides, removal and buffer closure collection / 三层覆盖、移除和 buffer 闭包回收 |
 | `restore_slow.lua` | Slow asynchronous driver with random delays and dense intent changes / 慢速异步假驱动、随机延迟与密集意图变化 |
-| `wsl_timeout.lua` | Queued stale deadlines cannot kill a new request; silent peers still time out / 旧超时回调不能误杀新请求，无应答仍会超时 |
+| `wsl_winime_timeout.lua` | Queued stale deadlines cannot kill a new request; silent peers still time out / 旧超时回调不能误杀新请求，无应答仍会超时 |
 | `run.lua` | External commands fail, time out or finish asynchronously / 外部命令失败、超时和异步完成 |
 
-`wsl_timeout.lua` substitutes a small Neovim subprocess for PowerShell, retaining real
+`wsl_winime_timeout.lua` substitutes a small Neovim subprocess for PowerShell, retaining real
 pipes, job callbacks and timers. It pauses normal callback delivery with a synchronous
 process wait until both an OK and its deadline are queued, then checks that the expired
 deadline cannot stop the next request. A silent-peer case verifies real timeouts.
 This tests WSL transport lifecycle, independently of the shared restoration helper;
 it does not exercise Windows input APIs.
 
-`wsl_timeout.lua` 以小型 Neovim 子进程替代 PowerShell，保留真实管道、job 回调与定时器。
+`wsl_winime_timeout.lua` 以小型 Neovim 子进程替代 PowerShell，保留真实管道、job 回调与定时器。
 通过同步等待子进程延后普通回调处理，使 OK 和超时回调同时排队，验证旧超时不能停止下一请求；
 另用无应答子进程确认真实超时仍然生效。它独立测试 WSL 传输生命周期，不经过公共恢复层，
 也不验证 Windows 输入法 API。
@@ -95,7 +95,7 @@ IME 输入。观察器命令通过回调完成，等待时继续处理普通事�
 | `macism` | macOS built-in ABC/Pinyin + macism / 系统 ABC 与拼音 | `tests/native/state.lua`, `macos-control.swift` |
 | `im_select` | Windows console + US/Chinese keyboards + upstream executable / 真实控制台与上游程序 | `./tests/native/windows.ps1 im_select` |
 | `winime` | Windows console + Chinese IME / 真实控制台与中文输入法 | `./tests/native/windows.ps1 winime` |
-| `wsl` | Ubuntu under WSL1 + Windows console + system PowerShell / WSL1 Ubuntu 与系统 PowerShell | `./tests/native/windows.ps1 wsl` |
+| `wsl_winime` | Ubuntu under WSL1 + Windows console + system PowerShell / WSL1 Ubuntu 与系统 PowerShell | `./tests/native/windows.ps1 wsl_winime` |
 
 Neovide's native test checks the IME input path: first Chinese composition works,
 then disabling the gate gives literal ASCII, and after reopening the user's normal
@@ -118,12 +118,18 @@ any failed attempt fails the job. These are repeated measurements, not retries t
 turn a failure into a pass.
 Neovim download, checksum verification, extraction, Chinese basic typing installation,
 and language configuration use separate Actions steps so each duration is visible.
+The Chinese component's DISM log is uploaded as `chinese-basic-install.log` to help
+distinguish package acquisition delays from local component installation.
+Installation invokes `dism.exe /Add-Capability /NoRestart` directly for a timing
+comparison with the former `Add-WindowsCapability` command. Both use Windows
+component servicing; a speedup is not assumed. Reboot requirements still fail the job.
 
 The `state.lua` JSON report keeps every observer result (stdout, stderr, exit
 status and duration), its test stage, outstanding operations, Neovim version/PID,
 and driver notifications. Each Windows attempt also uploads its launcher transcript
 and an `IMSELECT_TRACE` JSONL timeline. The timeline records shared restore requests,
-queries and completions; WinIME target HWNDs and native message results/durations;
+queries and completions; WinIME target HWNDs, native message results/durations and
+immediate state readback after a successful set;
 and WSL worker startup, request/response, stderr, saved states and timeout/exit events.
 The independent observer identifies window titles/classes/PIDs/threads and logs
 native message results, Windows errors, keyboard layout and IME state. Compare
@@ -139,11 +145,15 @@ Windows CI 对每个驱动启动三个独立终端，保留全部结果，任意
 不会通过重试把失败覆盖为成功。
 Neovim 下载、校验、解压、中文基础输入组件安装和语言配置分别使用独立的 Actions 步骤，
 可直接查看各段耗时。
+中文组件的 DISM 日志以 `chinese-basic-install.log` 上传，供进一步区分包获取与本地组件安装的耗时。
+安装改为直接调用 `dism.exe /Add-Capability /NoRestart`，与此前的 `Add-WindowsCapability`
+对照耗时。两者都使用 Windows 组件安装机制，不预设提速收益，需要重启时仍判为失败。
 
 `state.lua` 的 JSON 报告保留每次观察的 stdout、stderr、退出状态、耗时、测试阶段、
 未完成操作、Neovim 版本／PID，以及驱动通知。每次 Windows 测试还上传启动器 transcript
 和 `IMSELECT_TRACE` JSONL 时间线，记录公共恢复层请求、查询及完成；WinIME 的目标窗口、
 原生消息结果与耗时；WSL worker 的启动、收发、stderr、保存状态、超时与退出。
+WinIME 设置返回成功后还会立即读回状态，帮助区分写入未生效与后续状态被改回。
 独立观察器记录窗口标题／类名／PID／线程、原生消息结果、Windows 错误码、键盘布局和
 IME 状态。应先对照两侧 HWND 与时间，再判断是传输、焦点变化还是状态生效延迟。
 本地可通过 `IMSELECT_TRACE=/path/to/trace.jsonl` 开启诊断，正常使用不写入日志文件。

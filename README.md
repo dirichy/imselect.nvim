@@ -105,7 +105,7 @@ Context detection depends on the language parser; incomplete syntax can affect t
 | `kitty` | Local or remote Kitty sessions | Local Kitty watcher |
 | `im_select` | Windows, WSL | `im-select.exe` |
 | `winime` | Windows | Native Neovim with LuaJIT |
-| `wsl` | WSL | Windows PowerShell (`powershell.exe`), with WSL interop enabled |
+| `wsl_winime` | WSL | Windows PowerShell (`powershell.exe`), with WSL interop enabled |
 
 Command drivers (`fcitx`, `macism`, `im_select`) query and switch asynchronously.
 Switching requests are serialized internally; rapid context changes keep only the
@@ -118,7 +118,7 @@ By default, imselect selects drivers in the following order:
 
 - Neovide sessions: `neovide`
 - SSH sessions: `kitty`
-- WSL: `im_select`, then `wsl` (PowerShell)
+- WSL: `im_select`, then `wsl_winime` (PowerShell)
 - Linux: `fcitx`
 - macOS: `fcitx`, then `macism`
 - Windows: `im_select`, then `winime`
@@ -274,12 +274,15 @@ It controls the foreground window's IME directly, without external executables.
 
 ### WSL
 
+The former `wsl` driver is now named `wsl_winime`; update explicit driver names and
+rename the `wsl` setup options table to `wsl_winime`.
+
 The Windows host's input method is controlled automatically: `im-select.exe` is
 preferred, with system PowerShell used when it is unavailable. Enable WSL interop
 for Windows executables; no additional configuration is needed.
 
 For custom executable locations, use WSL paths in `im_select.command` or
-`wsl.command`. Set `driver = "wsl"` to use PowerShell directly, or
+`wsl_winime.command`. Set `driver = "wsl_winime"` to use PowerShell directly, or
 `driver = "fcitx"` for a Linux input method under WSLg.
 
 **Note:** WSL support still requires testing on a real system.
