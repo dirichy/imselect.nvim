@@ -63,6 +63,26 @@ top-level `inspector` setup option, and `set_inspecter(bufnr, fn)` with
 into the inspector itself. For one scope, the last registration replaces the
 previous one.
 
+#### Optional VimTeX inspector
+
+Enable VimTeX syntax highlighting and register the inspector for the `tex` filetype.
+
+```lua
+local imselect = require("imselect")
+imselect.set_inspector(require("imselect.inspector.vimtex"), { filetype = "tex" })
+```
+
+The inspector uses the innermost known context at the insertion point. For example,
+reference keys and link URLs use ASCII, and link display text restores the saved
+input method. Unclassified arguments inherit the surrounding context. In recognized
+key-value lists, option keys and bare values use ASCII, while braced values use the
+surrounding text or math context. Crossing an argument's closing delimiter takes
+effect immediately, including when using automatic pairs or snippet jumps.
+
+If VimTeX syntax is unavailable or the cursor is beyond `synmaxcol`, imselect warns
+and uses its built-in inspector. Each reason is reported once per Neovim session.
+Use `imselect.set_inspector(nil, { filetype = "tex" })` to remove the override.
+
 ### Custom drivers
 
 A driver module exports `setup(opts)` and returns either a state-based driver:
@@ -196,6 +216,23 @@ Buffer 覆盖在卸载、`:bdelete` 或 filetype 改变后仍保留，wipe 时�
 将 `set_inspecter(bufnr, fn)` 改为 `set_inspector(fn, { buffer = bufnr })`。
 基于 filetype 的 `condition` 和 `priority` 改用作用域注册；依赖光标上下文的判断
 放进 inspector 函数。同一作用域后注册的函数替换前一个。
+
+#### 可选的 VimTeX inspector
+
+启用 VimTeX 语法高亮后，为 `tex` 文件类型注册该 inspector。
+
+```lua
+local imselect = require("imselect")
+imselect.set_inspector(require("imselect.inspector.vimtex"), { filetype = "tex" })
+```
+
+Inspector 按光标处最内层的明确语境判断。例如，引用键和链接 URL 使用 ASCII，链接显示文字
+恢复已保存的输入法。用途未知的参数继承外层语境。对于已识别的键值选项，键名和裸值使用
+ASCII，花括号包住的值按外层正文或数学语境判断。越过参数右括号时立即按新位置判断，自动
+配对和 snippet 跳转也采用这条规则。
+
+VimTeX 语法不可用或光标超出 `synmaxcol` 时，imselect 会提示并使用内置判断。每种原因在
+同一 Neovim 会话只提示一次。用 `imselect.set_inspector(nil, { filetype = "tex" })` 移除覆盖。
 
 ### 自定义驱动
 

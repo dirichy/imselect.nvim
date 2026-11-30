@@ -67,6 +67,24 @@ executable availability because it tests environment selection, not native suppo
 已移除重复验证驱动参数、私有通信协议、查询次数和公共恢复逻辑的 adapter mock。
 驱动选择仍模拟操作系统和可执行文件是否存在：它验证选择规则，不证明平台支持。
 
+## VimTeX inspector
+
+Run from the repository root with the LaTeX Tree-sitter parser on Neovim's runtime
+path. Set `VIMTEX_RTP` to the root directory of your VimTeX checkout.
+
+在项目根目录运行，确保 Neovim 的 runtimepath 中有 LaTeX Tree-sitter parser，并将
+`VIMTEX_RTP` 设为 VimTeX 的安装目录。
+
+```sh
+VIMTEX_RTP=/path/to/vimtex nvim --headless -u NONE -i NONE -l tests/inspector/vimtex.lua
+VIMTEX_RTP=/path/to/vimtex nvim --headless -u NONE -i NONE -l tests/inspector/vimtex_switch.lua
+```
+
+| Test | Coverage / 覆盖范围 |
+| --- | --- |
+| `tests/inspector/vimtex.lua` | Argument classification, boundaries and fallback warnings / 参数分类、边界和回退提示 |
+| `tests/inspector/vimtex_switch.lua` | Insert-mode input, paired delimiters and snippet jumps with a test driver / 用模拟驱动验证插入模式下的自动配对和 snippet 跳转 |
+
 ## Native drivers / 原生驱动
 
 [Tests CI](../.github/workflows/test.yml) separates native jobs from regression.

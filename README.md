@@ -173,6 +173,21 @@ take effect on the next update; call `imselect.update()` to apply immediately.
 Buffer inspectors are released on `BufWipeout`. Normal mode and command-line
 behavior remain governed by the [mode rules](#mode-aware-switching).
 
+#### VimTeX inspector
+
+The VimTeX inspector uses VimTeX syntax information to recognize the roles of common
+LaTeX command arguments. It selects ASCII or restores the previous input method based
+on the argument or surrounding context at the cursor. Compared with the default
+inspector, it can substantially reduce manual input method switching when editing
+`.tex` files. With VimTeX syntax highlighting enabled, register it for the `tex` filetype.
+
+```lua
+require("imselect").set_inspector(require("imselect.inspector.vimtex"), { filetype = "tex" })
+```
+
+If VimTeX syntax is unavailable, imselect warns and uses its built-in inspector.
+[Register or remove an inspector](docs/extending.md#custom-inspectors)
+
 ### Custom driver selection
 
 The `driver` option also accepts a function returning a driver name, or `false` / `nil` to skip initialization.

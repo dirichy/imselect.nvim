@@ -169,6 +169,18 @@ imselect.set_inspector(nil, { buffer = true }) -- 移除 buffer 覆盖。
 恢复内置语法判断。修改在下次更新时生效，需要立即应用可调用 `imselect.update()`。
 Buffer inspector 在 `BufWipeout` 时释放。普通模式和命令行仍遵循[模式规则](#按模式切换)。
 
+#### VimTeX inspector
+
+VimTeX inspector 使用 VimTeX 的语法信息识别常见 LaTeX 命令参数的用途，并根据光标所在的
+参数或外层语境选择 ASCII 或恢复原先的输入法。相较于默认 inspector 可以大幅减少编辑 `.tex`
+格式文件时手动切换输入法的次数。启用 VimTeX 语法高亮后，可为 `tex` 文件类型注册。
+
+```lua
+require("imselect").set_inspector(require("imselect.inspector.vimtex"), { filetype = "tex" })
+```
+
+VimTeX 语法不可用时会提示，并使用内置判断。[注册和移除 inspector](docs/extending.md#自定义-inspector)
+
 ### 自定义驱动选择
 
 `driver` 也可以是函数：返回驱动名称即可启用，返回 `false` 或 `nil` 则跳过初始化。
