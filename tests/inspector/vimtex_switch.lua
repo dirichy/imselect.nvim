@@ -1,5 +1,6 @@
 local support = dofile("tests/support/vimtex.lua")
-local fixture = support.write_fixture()
+local fixture, document = support.write_fixture()
+local body_row = #document - 1
 
 -- An embedded Neovim processes real Insert-mode input.
 local child = vim.fn.jobstart(
@@ -55,10 +56,11 @@ local ok, err = pcall(function()
 	request(
 		"nvim_exec_lua",
 		[=[
+		local row = ...
 		local imselect = require("imselect")
 		imselect.set_inspector(require("imselect.inspector.vimtex"), { filetype = "tex" })
-		vim.api.nvim_buf_set_lines(0, 3, -2, false, { [[\ref{}]] })
-		vim.api.nvim_win_set_cursor(0, { 4, 5 })
+		vim.api.nvim_buf_set_lines(0, row - 1, row, false, { [[\ref{}]] })
+		vim.api.nvim_win_set_cursor(0, { row, 5 })
 		-- Reproduce a standard auto-pair's overtype behavior at the existing closer.
 		vim.keymap.set("i", "}", function()
 			local col = vim.api.nvim_win_get_cursor(0)[2]
@@ -73,7 +75,7 @@ local ok, err = pcall(function()
 		vim.g.imselect_test_input = true
 		imselect.setup({ driver = "test" })
 	]=],
-		{}
+		{ body_row }
 	)
 
 	request("nvim_input", "i")
@@ -95,12 +97,13 @@ local ok, err = pcall(function()
 	request(
 		"nvim_exec_lua",
 		[=[
+		local row = ...
 		local line = [[\includegraphics[width={}]{图}]]
 		local col = assert(line:find("={", 1, true))
 		vim.api.nvim_set_current_line(line)
-		vim.api.nvim_win_set_cursor(0, { 4, col })
+		vim.api.nvim_win_set_cursor(0, { row, col })
 	]=],
-		{}
+		{ body_row }
 	)
 	wait_input(false, "the value starts in ASCII before the opening brace")
 	feed(

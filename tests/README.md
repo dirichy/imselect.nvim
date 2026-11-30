@@ -82,8 +82,23 @@ VIMTEX_RTP=/path/to/vimtex nvim --headless -u NONE -i NONE -l tests/inspector/vi
 
 | Test | Coverage / 覆盖范围 |
 | --- | --- |
-| `tests/inspector/vimtex.lua` | Argument classification, boundaries and fallback warnings / 参数分类、边界和回退提示 |
+| `tests/inspector/vimtex.lua` | Argument coverage, boundaries and fallback warnings / 参数覆盖、边界和回退提示 |
 | `tests/inspector/vimtex_switch.lua` | Insert-mode input, paired delimiters and snippet jumps with a test driver / 用模拟驱动验证插入模式下的自动配对和 snippet 跳转 |
+
+The cases are in [vimtex_cases](inspector/vimtex_cases). The position suite loads
+boundary regressions, core and package parameters, and conceal profiles from
+separate files. A normal run checks all input policies and reports the mismatches.
+While implementing the new policy, the command below checks existing regressions,
+VimTeX syntax groups, and agreement with the built-in fallback. The parameter
+fixtures are based on VimTeX `8787e6d0`.
+
+用例放在 [vimtex_cases](inspector/vimtex_cases)，由同一个入口加载边界回归、核心参数、
+宏包参数和 conceal 配置。常规运行会检查全部输入法策略并列出差异。实现新策略期间，可以用
+下面的命令检查现有回归、VimTeX 语法组和内置回退。参数样例以 VimTeX `8787e6d0` 为基线。
+
+```sh
+VIMTEX_RTP=/path/to/vimtex IMSELECT_VIMTEX_SYNTAX_ONLY=1 nvim --headless -u NONE -i NONE -l tests/inspector/vimtex.lua
+```
 
 ## Native drivers / 原生驱动
 
