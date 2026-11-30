@@ -11,11 +11,25 @@ local function stack_at(row, col)
 	return groups
 end
 
+local function in_options(groups, depth)
+	for i = depth or #groups, 1, -1 do
+		local name = groups[i]
+		if name == "texFileOpt" or name == "texFilesOpt" then
+			return true
+		end
+	end
+	return false
+end
+
 ---@param groups string[]
 ---@param depth? integer
 ---@param position? Imselect.VimtexPosition
 ---@return boolean?
 local function in_text(groups, depth, position)
+	if in_options(groups, depth) then
+		return false
+	end
+
 	local inherit
 	for i = depth or #groups, 1, -1 do
 		local name = groups[i]
@@ -24,8 +38,8 @@ local function in_text(groups, depth, position)
 			return role
 		elseif role == "builtin" then
 			return nil
-		elseif role == "file" or role == "options" then
-			if position and arguments.is_code(position, name, i, owner, stack_at) then
+		elseif role == "file" then
+			if position and arguments.is_file_identifier(position, name, i, owner, stack_at) then
 				return false
 			end
 			inherit = true
@@ -126,11 +140,14 @@ return function(buffer)
 	local left_col = col > 0 and col + vim.str_utf_start(line, col) or 0
 	local left = left_col > 0 and stack_at(row, left_col) or {}
 	if has_group(left, "^texComment") then
-		return true
+		return not in_options(left)
 	end
 
 	-- Preserve the built-in command-name policy even inside a prose argument.
 	if col > 0 and line:sub(1, col):find("\\[A-Za-z@]*%*?$") then
+		if in_options(left) then
+			return false
+		end
 		return builtin_in_text(buffer)
 	end
 

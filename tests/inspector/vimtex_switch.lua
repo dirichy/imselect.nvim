@@ -107,8 +107,8 @@ local ok, err = pcall(function()
 		"<Right>",
 		[[\includegraphics[width={}]{图}]],
 		#[[\includegraphics[width={]],
-		true,
-		"entering the brace restores text input"
+		false,
+		"entering the brace keeps ASCII"
 	)
 end)
 vim.fn.jobstop(child)

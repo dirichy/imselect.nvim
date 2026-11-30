@@ -78,27 +78,7 @@ local function delimiters(text)
 			end
 		end
 	end
-	return braces, options, closed_options
-end
-
-local function option_is_code(text, opening)
-	local options = text:sub(opening + 1)
-	local depth = 0
-	local value_start
-	for col, char in options:gmatch("()([{},=])") do
-		if not M.is_escaped(options, col) then
-			if char == "{" then
-				depth = depth + 1
-			elseif char == "}" then
-				depth = depth - 1
-			elseif depth == 0 and char == "," then
-				value_start = nil
-			elseif depth == 0 and not value_start then
-				value_start = col + 1
-			end
-		end
-	end
-	return not value_start or not options:find("^%s*{", value_start)
+	return braces, closed_options
 end
 
 local function preceding_nonspace(text, col)
@@ -122,18 +102,14 @@ end
 
 local function classify(position, group, depth, owner, stack_at, multiline)
 	local text, first, starts = prefix(position, multiline)
-	local braces, options, closed_options = delimiters(text)
-	local openings = owner and braces or options
-	for i = #openings, math.max(1, #openings - max_candidates + 1), -1 do
-		local opening = owner and openings[i] or openings[i].col
+	local braces, closed_options = delimiters(text)
+	for i = #braces, math.max(1, #braces - max_candidates + 1), -1 do
+		local opening = braces[i]
 		local row, col = coordinates(opening, first, starts)
 		local groups = stack_at(row, col)
 		if groups[depth] == group then
 			local before = col > 1 and stack_at(row, col - 1 + vim.str_utf_start(text, opening - 1)) or {}
 			if before[depth] ~= group then
-				if not owner then
-					return option_is_code(text, opening)
-				end
 				local command = preceding_command(text, opening, closed_options)
 				if command then
 					return vim.tbl_contains(stack_at(coordinates(command, first, starts)), owner)
@@ -148,10 +124,10 @@ end
 ---@param position Imselect.VimtexPosition
 ---@param group string
 ---@param depth integer
----@param owner? string
+---@param owner string
 ---@param stack_at fun(row: integer, col: integer): string[]
 ---@return boolean?
-function M.is_code(position, group, depth, owner, stack_at)
+function M.is_file_identifier(position, group, depth, owner, stack_at)
 	if position.col > max_bytes then
 		return
 	end

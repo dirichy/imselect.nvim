@@ -1,4 +1,4 @@
----@alias Imselect.VimtexRole boolean|"file"|"options"|"inherit"|"builtin"
+---@alias Imselect.VimtexRole boolean|"file"|"inherit"|"builtin"
 
 -- Booleans match the inspector contract: true restores input, false selects ASCII.
 local roles = {
@@ -73,10 +73,6 @@ local roles = {
 	texTabularxPreamble = false,
 	texTabularxWidth = false,
 	texMintedEnvArg = false,
-
-	-- These groups establish the range of a key-value list.
-	texFileOpt = "options",
-	texFilesOpt = "options",
 
 	-- Generic groups and paths inherit a surrounding role when there is one.
 	texArg = "inherit",

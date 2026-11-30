@@ -72,12 +72,12 @@ local imselect = require("imselect")
 imselect.set_inspector(require("imselect.inspector.vimtex"), { filetype = "tex" })
 ```
 
-The inspector uses the innermost known context at the insertion point. For example,
+Recognized key-value lists use ASCII throughout, including braced values. Elsewhere,
+the inspector uses the innermost known context at the insertion point. For example,
 reference keys and link URLs use ASCII, and link display text restores the saved
-input method. Unclassified arguments inherit the surrounding context. In recognized
-key-value lists, option keys and bare values use ASCII, while braced values use the
-surrounding text or math context. Crossing an argument's closing delimiter takes
-effect immediately, including when using automatic pairs or snippet jumps.
+input method. Unclassified arguments inherit the surrounding context. Crossing an
+argument's closing delimiter takes effect immediately, including when using
+automatic pairs or snippet jumps.
 
 If VimTeX syntax is unavailable or the cursor is beyond `synmaxcol`, imselect warns
 and uses its built-in inspector. Each reason is reported once per Neovim session.
@@ -226,10 +226,9 @@ local imselect = require("imselect")
 imselect.set_inspector(require("imselect.inspector.vimtex"), { filetype = "tex" })
 ```
 
-Inspector 按光标处最内层的明确语境判断。例如，引用键和链接 URL 使用 ASCII，链接显示文字
-恢复已保存的输入法。用途未知的参数继承外层语境。对于已识别的键值选项，键名和裸值使用
-ASCII，花括号包住的值按外层正文或数学语境判断。越过参数右括号时立即按新位置判断，自动
-配对和 snippet 跳转也采用这条规则。
+已识别的键值列表内统一使用 ASCII，包括花括号包住的值。其他位置按光标处最内层的明确语境
+判断。例如，引用键和链接 URL 使用 ASCII，链接显示文字恢复已保存的输入法。用途未知的参数
+继承外层语境。越过参数右括号时立即按新位置判断，自动配对和 snippet 跳转也采用这条规则。
 
 VimTeX 语法不可用或光标超出 `synmaxcol` 时，imselect 会提示并使用内置判断。每种原因在
 同一 Neovim 会话只提示一次。用 `imselect.set_inspector(nil, { filetype = "tex" })` 移除覆盖。
