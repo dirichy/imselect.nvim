@@ -85,9 +85,14 @@ Write a Chinese string, add comments, calculate a value in ASCII, and append ano
 | LaTeX math | ASCII |
 | LaTeX command names, including built-in and custom commands (also immediately after the name) | ASCII |
 | LaTeX `\text{...}` | Restore |
+| LaTeX label/reference keys, citation keys, URLs, package names and recognized key-value options | ASCII |
+| LaTeX citation notes and hyperlink display text | Restore |
 | HTML/Vue text and quoted attributes | Restore |
 
 In Markdown code blocks, code uses ASCII while comments and strings can still use your native input method.
+
+LaTeX filenames and unclassified arguments follow the surrounding text or math context.
+After an argument's closing bracket, switching follows the insertion point's new context immediately.
 
 Switching happens as you move the cursor or edit text, without leaving Insert mode.
 

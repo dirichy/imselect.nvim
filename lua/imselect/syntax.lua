@@ -48,6 +48,12 @@ local languages = {
 		source_code = false,
 		command_name = false,
 		todo_command_name = false,
+		curly_group_label = false,
+		curly_group_label_list = false,
+		curly_group_uri = false,
+		brack_group_key_value = false,
+		citation = false,
+		package_include = false,
 	},
 }
 
@@ -58,6 +64,18 @@ local function in_text(node, language)
 	local rules = languages[language] or {}
 	while node do
 		local kind = node:type()
+		local parent = node:parent()
+		-- Citation notes and link labels are prose even inside math.
+		if
+			language == "latex"
+			and parent
+			and (
+				kind == "brack_group" and parent:type() == "citation"
+				or kind == "curly_group" and parent:type() == "hyperlink"
+			)
+		then
+			return true
+		end
 		local text = rules[kind]
 		if text == nil then
 			text = common[kind]
@@ -65,7 +83,7 @@ local function in_text(node, language)
 		if text ~= nil then
 			return text
 		end
-		node = node:parent()
+		node = parent
 	end
 	return false
 end

@@ -31,6 +31,70 @@ check({ [[\addbibresource{a.bib}]] }, 1, "{", false, "commands without a command
 check({ [[\item 内容]] }, 1, " 内容", false, "item command names extend before whitespace")
 check({ [[\section{标题}]] }, 1, "标题", true, "built-in command arguments remain text")
 check({ [[\section 内容]] }, 1, "内容", true, "whitespace ends built-in command names")
+check({ [[\label{sec:intro}]] }, 1, "sec:intro", false, "label names select ASCII")
+check({ [[\ref{sec:intro}]] }, 1, "sec:intro", false, "reference keys select ASCII")
+check({ [[\ref{}]] }, 1, "}", false, "empty reference arguments select ASCII")
+check({ [[\ref{sec:intro}]] }, 1, "", true, "closing reference arguments restores text immediately")
+check({ [[\ref{sec:intro}正文]] }, 1, "正文", true, "prose after references restores input without whitespace")
+check({ [[\cite[参见][第12页]{knuth1984}]] }, 1, "参见", true, "citation prenotes are text")
+check({ [[\cite[参见][第12页]{knuth1984}]] }, 1, "第12页", true, "citation postnotes are text")
+check({ [[\cite[参见][第12页]{knuth1984}]] }, 1, "knuth1984", false, "citation keys select ASCII")
+check({ [[\cite[参见][第12页]{}]] }, 1, "}", false, "empty citation keys select ASCII")
+check({ [[$\cite[参见]{key}$]] }, 1, "参见", true, "citation notes inside math remain text")
+check({ [[\href{https://example.org}{参考资料}]] }, 1, "https", false, "hyperlink URLs select ASCII")
+check({ [[\href{https://example.org}{参考资料}]] }, 1, "参考资料", true, "hyperlink labels restore input")
+check(
+	{ [[\href{https://example.org}{参考资料}]] },
+	1,
+	"{参考资料",
+	true,
+	"after URLs follows the next argument context"
+)
+check(
+	{ [[$\href{https://example.org}{参考资料}$]] },
+	1,
+	"参考资料",
+	true,
+	"hyperlink labels inside math remain text"
+)
+check({ [[\href{https://example.org}{参考资料}]] }, 1, "", true, "closing hyperlinks restores text immediately")
+check(
+	{ [[\includegraphics[width=0.8\linewidth]{示意图.png}]] },
+	1,
+	"width",
+	false,
+	"graphics option keys select ASCII"
+)
+check(
+	{ [[\includegraphics[width=0.8\linewidth]{示意图.png}]] },
+	1,
+	"0.8",
+	false,
+	"graphics option values select ASCII"
+)
+check({ [[\includegraphics[]{示意图.png}]] }, 1, "]", false, "empty graphics options select ASCII")
+check(
+	{ [[\includegraphics[width=0.8]{示意图.png}]] },
+	1,
+	"{示意图",
+	true,
+	"closing options follows the filename context"
+)
+check(
+	{ [[\includegraphics[width=0.8\linewidth]{示意图.png}]] },
+	1,
+	"示意图",
+	true,
+	"filenames inherit prose context"
+)
+check({ [[$\includegraphics{示意图.png}$]] }, 1, "示意图", false, "filenames inherit math context")
+check({ [[\usepackage{hyperref,natbib}]] }, 1, "hyperref", false, "package names select ASCII")
+check({ [[\bibliography{参考文献}]] }, 1, "参考文献", true, "bibliography filenames inherit prose context")
+check({ [[\setlength{\parindent}{2em}]] }, 1, "2em", true, "unclassified arguments inherit prose context")
+check({ [[\unknown[width=0.8]{内容}]] }, 1, "width", true, "unknown options inherit prose context")
+check({ [[$\unknown[width=0.8]{x}$]] }, 1, "width", false, "unknown options inherit math context")
+check({ [[普通[方括号]正文]] }, 1, "方括号", true, "plain brackets remain text")
+check({ [[% \ref{sec:intro}]] }, 1, "sec:intro", true, "references inside comments remain text")
 check({ [[% \foo]] }, 1, "", true, "commands inside comments remain text")
 check({ [[% \section]] }, 1, "", true, "built-in commands inside comments remain text")
 check({ [[$x$]] }, 1, "", true, "closing inline math restores text immediately")
