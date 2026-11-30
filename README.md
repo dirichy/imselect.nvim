@@ -175,18 +175,8 @@ behavior remain governed by the [mode rules](#mode-aware-switching).
 
 #### VimTeX inspector
 
-The VimTeX inspector uses VimTeX syntax information to recognize the roles of common
-LaTeX command arguments. It selects ASCII or restores the previous input method based
-on the argument or surrounding context at the cursor. Compared with the default
-inspector, it can substantially reduce manual input method switching when editing
-`.tex` files. With VimTeX syntax highlighting enabled, register it for the `tex` filetype.
-
-```lua
-require("imselect").set_inspector(require("imselect.inspector.vimtex"), { filetype = "tex" })
-```
-
-If VimTeX syntax is unavailable, imselect warns and uses its built-in inspector.
-[Register or remove an inspector](docs/extending.md#custom-inspectors)
+The optional VimTeX inspector uses VimTeX syntax to choose an input method while editing
+LaTeX arguments. See [setup and behavior](docs/extending.md#optional-vimtex-inspector).
 
 ### Custom driver selection
 

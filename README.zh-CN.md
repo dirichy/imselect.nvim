@@ -171,15 +171,8 @@ Buffer inspector 在 `BufWipeout` 时释放。普通模式和命令行仍遵循[
 
 #### VimTeX inspector
 
-VimTeX inspector 使用 VimTeX 的语法信息识别常见 LaTeX 命令参数的用途，并根据光标所在的
-参数或外层语境选择 ASCII 或恢复原先的输入法。相较于默认 inspector 可以大幅减少编辑 `.tex`
-格式文件时手动切换输入法的次数。启用 VimTeX 语法高亮后，可为 `tex` 文件类型注册。
-
-```lua
-require("imselect").set_inspector(require("imselect.inspector.vimtex"), { filetype = "tex" })
-```
-
-VimTeX 语法不可用时会提示，并使用内置判断。[注册和移除 inspector](docs/extending.md#自定义-inspector)
+可选的 VimTeX inspector 使用 VimTeX 语法信息，在编辑 LaTeX 参数时自动选择输入法。
+详见[启用方式及行为说明](docs/extending.md#可选的-vimtex-inspector)。
 
 ### 自定义驱动选择
 

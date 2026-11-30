@@ -65,23 +65,35 @@ previous one.
 
 #### Optional VimTeX inspector
 
-Enable VimTeX syntax highlighting and register the inspector for the `tex` filetype.
+With [VimTeX](https://github.com/lervag/vimtex) installed and its syntax highlighting
+enabled, register the inspector for the `tex` filetype.
 
 ```lua
 local imselect = require("imselect")
 imselect.set_inspector(require("imselect.inspector.vimtex"), { filetype = "tex" })
 ```
 
-Recognized key-value lists use ASCII throughout, including braced values. Elsewhere,
-the inspector uses the innermost known context at the insertion point. For example,
-reference keys and link URLs use ASCII, and link display text restores the saved
-input method. Unclassified arguments inherit the surrounding context. Crossing an
-argument's closing delimiter takes effect immediately, including when using
-automatic pairs or snippet jumps.
+Recognized key-value lists use ASCII throughout. Elsewhere, the inspector uses
+the innermost recognized context at the insertion point.
+
+| Context | Input method |
+| --- | --- |
+| Reference and citation keys, URLs, package and class names | ASCII |
+| Titles, citation notes and link display text | Restore the saved input method |
+| Recognized dimensions, code regions and key-value lists | ASCII, including braced values in a recognized key-value list |
+| Ordinary paths and other arguments without a specific role | Inherit the surrounding context |
+
+Empty arguments use the same rules as populated ones when VimTeX marks them.
+Crossing a closing delimiter immediately switches to the context at the new
+position, including when stepping over an automatic pair or jumping with a snippet.
+Some LaTeX arguments share a generic syntax group, so the result depends on which
+groups VimTeX provides at the cursor.
 
 If VimTeX syntax is unavailable or the cursor is beyond `synmaxcol`, imselect warns
 and uses its built-in inspector. Each reason is reported once per Neovim session.
-Use `imselect.set_inspector(nil, { filetype = "tex" })` to remove the override.
+An unclassified argument can inherit its context or use the built-in inspector
+without a warning. Use `imselect.set_inspector(nil, { filetype = "tex" })` to
+remove the override.
 
 ### Custom drivers
 
@@ -219,19 +231,30 @@ Buffer 覆盖在卸载、`:bdelete` 或 filetype 改变后仍保留，wipe 时�
 
 #### 可选的 VimTeX inspector
 
-启用 VimTeX 语法高亮后，为 `tex` 文件类型注册该 inspector。
+安装 [VimTeX](https://github.com/lervag/vimtex) 并启用其语法高亮后，为
+`tex` 文件类型注册该 inspector。
 
 ```lua
 local imselect = require("imselect")
 imselect.set_inspector(require("imselect.inspector.vimtex"), { filetype = "tex" })
 ```
 
-已识别的键值列表内统一使用 ASCII，包括花括号包住的值。其他位置按光标处最内层的明确语境
-判断。例如，引用键和链接 URL 使用 ASCII，链接显示文字恢复已保存的输入法。用途未知的参数
-继承外层语境。越过参数右括号时立即按新位置判断，自动配对和 snippet 跳转也采用这条规则。
+已识别的键值列表内统一使用 ASCII。其他位置按光标处最内层能识别的语境判断。
+
+| 语境 | 输入法 |
+| --- | --- |
+| 引用键、文献键、URL、宏包名和文档类名 | ASCII |
+| 标题、引文附注和链接显示文字 | 恢复已保存的输入法 |
+| 已识别的尺寸、代码区和键值列表 | ASCII，键值列表内用花括号包住的值也一样 |
+| 普通路径和用途不明确的参数 | 继承外层语境 |
+
+只要 VimTeX 提供了语法标记，空参数和已填内容的参数采用同一套规则。越过参数右括号后，
+立即按新位置判断，自动配对和 snippet 跳转也一样。部分 LaTeX 参数共用通用语法组，
+具体行为取决于 VimTeX 在光标处提供的信息。
 
 VimTeX 语法不可用或光标超出 `synmaxcol` 时，imselect 会提示并使用内置判断。每种原因在
-同一 Neovim 会话只提示一次。用 `imselect.set_inspector(nil, { filetype = "tex" })` 移除覆盖。
+同一 Neovim 会话只提示一次。个别参数无法识别时，会继承外层语境或使用内置判断，不会提示。
+用 `imselect.set_inspector(nil, { filetype = "tex" })` 移除覆盖。
 
 ### 自定义驱动
 
