@@ -4,7 +4,6 @@ local regression_cases = dofile(cases_path .. "regression.lua")
 local profiles = dofile(cases_path .. "profiles.lua")
 
 local filetype = { filetype = "tex" }
-local syntax_only = vim.env.IMSELECT_VIMTEX_SYNTAX_ONLY == "1"
 
 local function with_fixture(profile, test)
 	local fixture, document = support.write_fixture(profile)
@@ -155,23 +154,15 @@ local function check_parameters()
 					if syntax_error then
 						failures[#failures + 1] = label .. ": " .. syntax_error
 					end
-					local fallback = point.marker == "◇"
-					if fallback then
+					local expected, policy = markers[point.marker]
+					if point.marker == "◇" then
 						fallbacks = fallbacks + 1
+						expected = builtin_in_text(buffer)
+						policy = "built-in fallback (" .. (expected and "prose" or "ASCII") .. ")"
 					end
-					-- Keep checking the fallback contract while new policies are implemented.
-					if fallback or not syntax_only then
-						local expected = markers[point.marker]
-						if fallback then
-							expected = builtin_in_text(buffer)
-						end
-						if imselect.inspect() ~= expected then
-							local policy = expected and "prose" or "ASCII"
-							if fallback then
-								policy = "built-in fallback (" .. policy .. ")"
-							end
-							failures[#failures + 1] = ("%s: expected %s (%s)"):format(label, policy, group)
-						end
+					if imselect.inspect() ~= expected then
+						policy = policy or (expected and "prose" or "ASCII")
+						failures[#failures + 1] = ("%s: expected %s (%s)"):format(label, policy, group)
 					end
 				end, { sync = true })
 				assert(positions == #wanted and positions > 0, text)

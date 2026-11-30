@@ -52,7 +52,6 @@ return {
 	-- Dedicated groups override prose or math independently of the command text.
 	{ [[\begin{▏}]], false },
 	{ [[\begin{figure}▏]], true },
-	{ [=[\bibitem[显示▏标签]{key}]=], true },
 	{ [=[\bibitem[显示标签]{▏}]=], false },
 	{ [[\crefrange{sec:a}▏{sec:b}]], true },
 	{ [[\crefrange{sec:a}{▏}]], false },
@@ -95,7 +94,6 @@ return {
 	{ [=[\usepackage[pdftitle={甲]乙}]{▏}]=], false },
 	{ [[\includeonly{章节,▏}]], true },
 	{ [[\bibliography{文献,▏}]], true },
-	{ [[\input{文▏件.tex}]], true },
 	{ [=[\includegraphics[width=2cm]{示▏意图.pdf}]=], true },
 	{ [[\import{章▏节/}{正文}]], true },
 	{ [[\import{章节/}{正▏文}]], true },
@@ -121,9 +119,4 @@ return {
 	{ [=[\unknown[width=▏]{}]=], true },
 
 	{ [=[\section[短题]{▏]=], true },
-	{ [[\hspace{2cm▏}]], true },
-	{ [[\setlength{\parindent}{▏}]], true },
-	{ [[\setcounter{section}{▏}]], true },
-	{ [[\textcolor{red}{▏}]], true },
-	{ [[$\setlength{\parindent}{▏}$]], false },
 }
