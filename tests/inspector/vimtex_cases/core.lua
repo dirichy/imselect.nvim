@@ -30,7 +30,8 @@ return {
 	{ [[\ExplSyntaxOn
 \foobar[op▏t]{ar▏g} {{ar▏g}}
 \ExplSyntaxOff]], "texE3Opt texE3Arg texE3Group" },
-	{ [[\hspace{2▏em} \phantom{字¦符} \phantom{{字¦符}}]], "texConcealedArg texConcealedArg texConcealedArgGroup" },
+	-- VimTeX gives dimensions and phantom contents the same concealed group.
+	{ [[\hspace{2◇em} \phantom{2¦em} \phantom{{字¦符}}]], "texConcealedArg texConcealedArg texConcealedArgGroup" },
 	{ [[% VimTeX: SynIgnore on
 \unknown[a¦b]
 % VimTeX: SynIgnore off]], "texBasicOpt" },
