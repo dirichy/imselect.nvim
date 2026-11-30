@@ -5,7 +5,7 @@ function M.write_fixture()
 	assert(
 		vim.fn.writefile({
 			[[\documentclass{article}]],
-			[[\usepackage{amsmath,hyperref}]],
+			[[\usepackage{amsmath,array,cleveref,glossaries,graphicx,hyperref,import,minted,siunitx,tabularx,todonotes}]],
 			[[\begin{document}]],
 			"",
 			[[\end{document}]],

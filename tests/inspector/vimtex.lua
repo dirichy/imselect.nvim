@@ -8,23 +8,38 @@ local ok, err = pcall(function()
 	local inspect = require("imselect.inspector.vimtex")
 	assert(type(inspect) == "function")
 	local buffer = vim.api.nvim_get_current_buf()
+	local preamble = vim.api.nvim_buf_get_lines(buffer, 0, 3, false)
+	local document_end = vim.api.nvim_buf_get_lines(buffer, -2, -1, false)[1]
 	local notifications = {}
 	vim.notify = function(message, level)
 		notifications[#notifications + 1] = { message = message, level = level }
 	end
 
-	local function check(text, expected)
+	local function check(text, expected, preamble_line)
 		local lines = vim.split(text, "\n", { plain = true })
+		local start = preamble_line or #preamble + 1
 		local caret
 		for row, line in ipairs(lines) do
 			local col = line:find("▏", 1, true)
 			if col then
-				caret = { row + 3, col - 1 }
+				caret = { start + row - 1, col - 1 }
 				lines[row] = line:gsub("▏", "")
 				break
 			end
 		end
-		vim.api.nvim_buf_set_lines(buffer, 3, -2, false, lines)
+		local document = vim.deepcopy(preamble)
+		if preamble_line then
+			table.remove(document, preamble_line)
+		end
+		for i, line in ipairs(lines) do
+			table.insert(document, start + i - 1, line)
+		end
+		document[#document + 1] = document_end
+		vim.api.nvim_buf_set_lines(buffer, 0, -1, false, document)
+		-- Replacing the document between multiline cases can leave cached syntax state.
+		if #lines > 1 then
+			vim.cmd("syntax sync fromstart")
+		end
 		vim.api.nvim_win_set_cursor(0, assert(caret))
 		local actual = imselect.inspect()
 		assert(actual == expected, ("%s (expected %s, got %s)"):format(text, tostring(expected), tostring(actual)))
@@ -80,9 +95,98 @@ local ok, err = pcall(function()
 	check([[\href{https://example.org}{\foo▏}]], false)
 	check([[\section*▏{标题}]], false)
 	check("\\begin{lstlisting}\n▏{x}\n\\end{lstlisting}", false)
-	assert(#notifications == 0, "normal inspection must not report fallback warnings")
+
+	-- Dedicated groups override prose or math independently of the command text.
+	check([[\begin{▏}]], false)
+	check([[\begin{figure}▏]], true)
+	check([=[\bibitem[显示▏标签]{key}]=], true)
+	check([=[\bibitem[显示标签]{▏}]=], false)
+	check([[\crefrange{sec:a}▏{sec:b}]], true)
+	check([[\crefrange{sec:a}{▏}]], false)
+	check([=[\hyperref[▏]{说明}]=], false)
+	check([=[\hyperref[key]{▏}]=], true)
+	check([[\url{▏}]], false)
+	check([[\texorpdfstring{标题}{▏}]], true)
+	check([[\title{▏}]], true)
+	check([[\footnote{▏}]], true)
+	check([[\todo{▏}]], true)
+	check([[\gls{▏}]], false)
+	check([[\acrfull{▏}]], false)
+	check([[\newacronym{▏}{简称}{全称}]], false)
+	check([[\newacronym{ime}{▏}{全称}]], true)
+	check([[\newacronym{ime}{IME}{▏}]], true)
+	check([[\newcommand{▏}]], false)
+	check([[\newenvironment{▏}{}{}]], false)
+	check([[\newtheorem{▏}{标题}]], false)
+	check([=[\newtheorem{lemma}[▏]{引理}]=], false)
+	check([=[\newtheorem{lemma}{引理}[▏]]=], false)
+	check([[\newtheorem{lemma}{▏}]], true)
+	check([=[\parbox[t][▏]{2em}{正文}]=], false)
+	check([[\parbox{▏}{正文}]], false)
+	check([[\parbox{2em}{▏}]], true)
+	check([=[\begin{minipage}[t][▏]{2em}]=], false)
+	check([[\begin{tabular}{@{▏}p{2em}}]], false)
+	check([[\begin{tabularx}{▏}{X}]], false)
+	check([[\begin{tabularx}{2em}{▏}]], false)
+	check([[\num{▏}]], false)
+	check([[\qtyrange{1}{2}{▏}]], false)
+	check([[\numrange{1}{▏}]], true)
+	check([[\begin{minted}{▏}]], false)
+	check([[\mintinline{▏}{pass}]], false)
+	check([[\mintinline{python}{▏}]], true)
+
+	-- File groups distinguish identifiers from names only when their owner is known.
+	check([[\usepackage{amsmath,▏]], false)
+	check([[\usepackage{amsmath}▏]], true)
+	check([=[\documentclass[12pt]{▏}]=], false, 1)
+	check([=[\documentclass[▏]=], false, 1)
+	check("\\documentclass[12pt]\n{▏}", false, 1)
+	check("\\usepackage[pdftitle={甲,乙}]\n  {hyperref,▏}", false, 2)
+	check([=[\usepackage[pdftitle={甲]乙}]{▏}]=], false)
+	check([[\includeonly{章节,▏}]], true)
+	check([[\bibliography{文献,▏}]], true)
+	check([[\input{文▏件.tex}]], true)
+	check([=[\includegraphics[width=2cm]{示▏意图.pdf}]=], true)
+	check([[\import{章▏节/}{正文}]], true)
+	check([[\import{章节/}{正▏文}]], true)
+
+	-- Only top-level option delimiters change the interpretation of an item.
+	check([=[\includegraphics[▏]{}]=], false)
+	check([=[\includegraphics[width=▏]=], false)
+	check([=[\includegraphics[width= ▏]{图}]=], false)
+	check([=[\includegraphics[keepaspectratio,▏]{图}]=], false)
+	check([=[\includegraphics[width=2cm]▏{图}]=], true)
+	check([=[\usepackage[pdftitle={甲,▏乙}]{hyperref}]=], true)
+	check([=[\usepackage[pdftitle={{甲}▏乙}]{hyperref}]=], true)
+	check([=[\usepackage[pdftitle={甲[乙],▏丙}]{hyperref}]=], true)
+	check([=[\usepackage[pdftitle={甲]乙,▏丙}]{hyperref}]=], true)
+	check([=[\usepackage[pdftitle={甲\}乙,▏丙}]{hyperref}]=], true)
+	check([=[\usepackage[pdftitle={甲\%乙,▏丙}]{hyperref}]=], true)
+	check([=[\usepackage[pdftitle={甲}\,▏]{hyperref}]=], true)
+	check([=[\usepackage[pdftitle\={甲▏}]{hyperref}]=], false)
+	check([=[\usepackage[pdftitle={甲}▏]{hyperref}]=], true)
+	check([=[\usepackage[pdftitle={甲} ,▏]{hyperref}]=], false)
+	check("\\usepackage[pdftitle={甲,\n▏乙}]{hyperref}", true)
+	check("\\usepackage[pdftitle={甲} % } , ]\n ▏]{hyperref}", true)
+	check("\\usepackage[pdftitle={甲} % } , ]\n ,▏]{hyperref}", false)
+	check([=[\usepackage[pdftitle={见\ref{▏}}]{hyperref}]=], false)
+	check([=[\usepackage[pdftitle={\href{https://x}{文字▏}}]{hyperref}]=], true)
+	check([=[\unknown[width=▏]{}]=], true)
+
+	check([=[\section[短题]{▏]=], true)
+	check([[\rule{▏]], true)
+	check([[\hspace{2cm▏}]], true)
+	check([[\setlength{\parindent}{▏}]], true)
+	check([[\setcounter{section}{▏}]], true)
+	check([[\textcolor{red}{▏}]], true)
+	check([[$\setlength{\parindent}{▏}$]], false)
 
 	local synmaxcol = vim.bo.synmaxcol
+	vim.bo.synmaxcol = 0
+	check("\\usepackage{" .. ("x"):rep(4096) .. "▏}", true)
+	vim.bo.synmaxcol = synmaxcol
+	assert(#notifications == 0, "normal inspection must not report fallback warnings")
+
 	vim.bo.synmaxcol = 7
 	check([[\cite[]▏{key}]], false)
 	check([[\cite[]▏{key}]], false)

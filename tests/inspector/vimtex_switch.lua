@@ -91,6 +91,25 @@ local ok, err = pcall(function()
 	start_snippet([[\ref{$1}$0]])
 	feed("<F5>", [[\ref{}]], 5, false, "empty reference snippet field selects ASCII")
 	feed("<F6>", [[\ref{}]], 6, true, "snippet exit restores text immediately after the closer")
+
+	request(
+		"nvim_exec_lua",
+		[=[
+		local line = [[\includegraphics[width={}]{图}]]
+		local col = assert(line:find("={", 1, true))
+		vim.api.nvim_set_current_line(line)
+		vim.api.nvim_win_set_cursor(0, { 4, col })
+	]=],
+		{}
+	)
+	wait_input(false, "the value starts in ASCII before the opening brace")
+	feed(
+		"<Right>",
+		[[\includegraphics[width={}]{图}]],
+		#[[\includegraphics[width={]],
+		true,
+		"entering the brace restores text input"
+	)
 end)
 vim.fn.jobstop(child)
 vim.fn.delete(fixture)

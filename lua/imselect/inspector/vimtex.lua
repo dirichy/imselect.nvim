@@ -1,23 +1,7 @@
 local builtin_in_text = require("imselect.syntax").in_text
+local arguments = require("imselect.inspector.vimtex.arguments")
 
-local syntax_text = {
-	texRefArg = false,
-	texRefArgs = false,
-	texRefConcealedArg = false,
-	texRefConcealedPArg = false,
-	texCRefArg = false,
-	texRefOpt = true,
-	texRefOpts = true,
-	texRefConcealedOpt1 = true,
-	texRefConcealedOpt2 = true,
-	texRefConcealedPOpt1 = true,
-	texRefConcealedPOpt2 = true,
-	texHrefArgLink = false,
-	texHrefArgLinkC = false,
-	texHrefArgText = true,
-	texHrefArgTextC = true,
-	texMathTag = true,
-}
+local group_role = require("imselect.inspector.vimtex.groups")
 
 local function stack_at(row, col)
 	local groups = vim.fn.synstack(row, col)
@@ -29,19 +13,27 @@ end
 
 ---@param groups string[]
 ---@param depth? integer
+---@param position? Imselect.VimtexPosition
 ---@return boolean?
-local function in_text(groups, depth)
+local function in_text(groups, depth, position)
+	local inherit
 	for i = depth or #groups, 1, -1 do
 		local name = groups[i]
-		local text = syntax_text[name]
-		if text ~= nil then
-			return text
-		elseif name:find("^texMathText") then
-			return true
-		elseif name:find("^texMathZone") then
-			return false
+		local role, owner = group_role(name)
+		if type(role) == "boolean" then
+			return role
+		elseif role == "builtin" then
+			return nil
+		elseif role == "file" or role == "options" then
+			if position and arguments.is_code(position, name, i, owner, stack_at) then
+				return false
+			end
+			inherit = true
+		elseif role == "inherit" and position then
+			inherit = true
 		end
 	end
+	return inherit
 end
 
 local function shared_stack_depth(left, right)
@@ -61,19 +53,11 @@ local function has_group(groups, pattern)
 	return false
 end
 
-local function is_escaped(line, col)
-	local start = col
-	while start > 1 and line:sub(start - 1, start - 1) == "\\" do
-		start = start - 1
-	end
-	return (col - start) % 2 == 1
-end
-
-local function after_closing(left, right, next_char)
+local function after_closing(left, right, next_char, position)
 	if left[#left] == "texDelim" and (next_char == "}" or next_char == "]") then
 		-- Ordinary closing tokens already omit their own region. The upcoming
 		-- closer can omit another region that still applies at this caret.
-		local text = in_text(left)
+		local text = in_text(left, nil, position)
 		if text ~= nil then
 			return text
 		end
@@ -83,10 +67,11 @@ local function after_closing(left, right, next_char)
 	if (right[#right] or ""):find("^texMathDelimZone") and has_group(left, "^texMathZone") then
 		return false
 	end
-	return in_text(right)
+	return in_text(right, nil, position)
 end
 
-local function before_opening(buffer, row, col, left)
+local function before_opening(position, left)
+	local buffer, row, col = position.buffer, position.row, position.col
 	local right = stack_at(row, col + 1)
 	local previous
 	if col == 0 and row > 1 then
@@ -94,7 +79,7 @@ local function before_opening(buffer, row, col, left)
 		left = stack_at(row - 1, #previous + 1)
 	end
 
-	local text = in_text(right, shared_stack_depth(right, left))
+	local text = in_text(right, shared_stack_depth(right, left), position)
 	if text ~= nil then
 		return text
 	end
@@ -109,7 +94,7 @@ local function before_opening(buffer, row, col, left)
 	-- The preceding reference or link command still identifies the gap.
 	for _, name in ipairs(stack_at(row - 1, #previous)) do
 		if name:find("^texCmdRef") or name == "texCmdHyperref" or name == "texCmdCRef" then
-			return in_text(left) ~= false
+			return in_text(left, nil, position) ~= false
 		end
 	end
 end
@@ -151,20 +136,21 @@ return function(buffer)
 
 	local previous_char = col > 0 and line:sub(col, col)
 	local next_char = line:sub(col + 1, col + 1)
+	local position = { buffer = buffer, row = row, col = col, line = line }
 	local text
-	if (next_char == "{" or next_char == "[") and not is_escaped(line, col + 1) then
+	if (next_char == "{" or next_char == "[") and not arguments.is_escaped(line, col + 1) then
 		-- Only enclosing groups apply between arguments, even when the right
 		-- stack already includes the next parameter.
-		text = before_opening(buffer, row, col, left)
+		text = before_opening(position, left)
 	elseif previous_char == "}" or previous_char == "]" then
-		if is_escaped(line, col) then
-			return in_text(left) ~= false
+		if arguments.is_escaped(line, col) then
+			return in_text(left, nil, position) ~= false
 		end
-		text = after_closing(left, stack_at(row, col + 1), next_char)
+		text = after_closing(left, stack_at(row, col + 1), next_char, position)
 	elseif col == 0 then
-		text = in_text(stack_at(row, 1))
+		text = in_text(stack_at(row, 1), nil, position)
 	else
-		text = in_text(left)
+		text = in_text(left, nil, position)
 	end
 	if text ~= nil then
 		return text
