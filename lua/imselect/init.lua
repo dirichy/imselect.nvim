@@ -78,7 +78,19 @@ end
 M.setup = util.once(function(opts)
 	opts = opts or {}
 	opts = vim.tbl_deep_extend("force", default_opts, opts)
-	inspector.setup(opts.inspectors, opts.inspector)
+	assert(opts.inspectors == nil or type(opts.inspectors) == "table", "inspectors must be a table")
+	if opts.inspector ~= nil then
+		assert(type(opts.inspector) == "function", "inspector must be a function")
+		opts.inspectors = opts.inspectors or {}
+		opts.inspectors.global = opts.inspectors.global or opts.inspector
+	end
+	inspector.setup(opts.inspectors or {})
+	if opts.inspector ~= nil then
+		vim.notify_once(
+			"imselect: setup({ inspector = fn }) is deprecated; use setup({ inspectors = { global = fn } }).",
+			vim.log.levels.WARN
+		)
+	end
 	local driver_name = opts.driver
 	if type(driver_name) == "function" then
 		driver_name = driver_name(opts)

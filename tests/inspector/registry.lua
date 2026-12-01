@@ -67,7 +67,8 @@ expect("language", false)
 -- An inspector closure must live as long as its buffer, including :bdelete,
 -- and become collectible on :bwipeout, even before setup() is called.
 local weak = setmetatable({}, { __mode = "v" })
-do
+-- Keep temporary strong references in a separate stack frame for the GC check.
+local function register_retained_inspector()
 	local captured = {}
 	local retained = function()
 		return captured ~= nil
@@ -75,6 +76,7 @@ do
 	weak[1] = retained
 	imselect.set_inspector(retained, { buffer = second })
 end
+register_retained_inspector()
 vim.api.nvim_set_current_buf(second)
 vim.api.nvim_set_current_buf(first)
 vim.cmd("bdelete " .. second)

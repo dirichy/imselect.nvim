@@ -1,4 +1,5 @@
 vim.opt.rtp:prepend(vim.fn.getcwd())
+require("imselect").setup({ driver = false })
 local syntax = require("imselect.syntax")
 vim.opt.virtualedit = "onemore"
 vim.bo.filetype = "text"

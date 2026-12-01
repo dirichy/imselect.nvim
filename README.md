@@ -81,21 +81,13 @@ Write a Chinese string, add comments, calculate a value in ASCII, and append ano
 | String interpolation | ASCII |
 | Markdown prose | Restore |
 | Markdown inline code | ASCII |
-| LaTeX prose | Restore |
-| LaTeX math | ASCII |
-| LaTeX alphabetic command names, including built-in and custom commands (also immediately after the name) | ASCII |
-| LaTeX `\text{...}` | Restore |
-| LaTeX reference/citation keys, URLs, known identifiers and numeric parameters, file paths and recognized key-value options | ASCII |
-| LaTeX citation notes, hyperlink display text and known prose option values | Restore |
+| LaTeX prose and text arguments | Restore |
+| LaTeX math, commands and technical arguments | ASCII |
 | HTML/Vue text and quoted attributes | Restore |
 
 In Markdown code blocks, code uses ASCII while comments and strings can still use your native input method.
 
-LaTeX filenames and directories use ASCII by default; the LaTeX inspector below can allow text input.
-Other unclassified arguments follow the surrounding text or math context.
-Common text-font commands restore input even inside math; color-only commands such
-as `\textcolor` preserve the surrounding context for their content.
-After an argument's closing bracket, switching follows the insertion point's new context immediately.
+LaTeX support is enabled by default. See [LaTeX configuration and behavior](docs/extending.md#built-in-latex-inspector).
 
 Switching happens as you move the cursor or edit text, without leaving Insert mode.
 
@@ -154,11 +146,10 @@ Omit `driver` to use automatic detection.
 ### Custom inspectors
 
 Inspectors classify the Insert-mode cursor context: `true` restores input, `false`
-selects ASCII. Selection order is **buffer > language > global**, with built-in
-syntax detection as the default. Language selection follows the Tree-sitter language
+selects ASCII. Selection order is **buffer > language > global**; global defaults
+to built-in syntax detection. Language selection follows the Tree-sitter language
 at the cursor, including injections.
-Built-in LaTeX detection is enabled by default; language entries accept options tables or override functions.
-Built-in options are shared per language, including direct calls and injections.
+Language entries accept built-in inspector options tables or override functions.
 
 ```lua
 local imselect = require("imselect")
@@ -184,7 +175,6 @@ behavior remain governed by the [mode rules](#mode-aware-switching).
 
 The legacy `setup({ inspector = fn })` still works, with one warning per session;
 `inspectors.global` wins if both are supplied.
-[Language configuration, prose options and parser limitations](docs/extending.md#built-in-latex-inspector).
 
 ### Custom driver selection
 

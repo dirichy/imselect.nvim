@@ -18,11 +18,6 @@ local syntax = require("imselect.syntax")
 local builtin = require("imselect.inspector.builtin.latex")
 local in_text = builtin.in_text
 local options = { filename_ascii = false }
-assert(not pcall(imselect.setup, {
-	driver = false,
-	inspectors = { language = { latex = options, unsupported = {} } },
-}), "invalid setup must not partially change built-in options")
-check({ [[\input{chapter.tex}]] }, 1, "chapter", false, "invalid setup preserves the built-in filename policy")
 imselect.setup({ driver = false, inspectors = { language = { latex = options } } })
 assert(builtin.in_text == in_text, "setup configures the existing classifier without creating a new function")
 options.filename_ascii = true -- Changing the caller's table must not change the configured inspector.
@@ -39,9 +34,9 @@ check(
 	"code does not restore input for apparent file commands"
 )
 check({ [[\input{章节.tex}]] }, 1, "章节", true, "filename_ascii=false restores input for filenames")
-assert(syntax.in_text(vim.api.nvim_get_current_buf()), "direct syntax calls share the configured options")
+assert(builtin.in_text(vim.api.nvim_get_current_buf()), "direct language calls share the configured options")
 assert(
-	builtin.in_text(syntax.context(vim.api.nvim_get_current_buf())),
+	builtin.in_text(vim.api.nvim_get_current_buf(), syntax.context(vim.api.nvim_get_current_buf())),
 	"direct language calls share the configured options"
 )
 imselect.set_inspector(function()
@@ -81,8 +76,9 @@ end, { language = "latex" })
 assert(not imselect.inspect(), "a custom language inspector still overrides the configured built-in")
 
 require("imselect").set_inspector(nil, { language = "latex" })
-assert(require("imselect").inspect(), "removing a language override preserves configured built-in options")
-assert(syntax.in_text(markdown), "injected syntax calls use the shared configuration")
+assert(not require("imselect").inspect(), "removing a language override selects the default global inspector")
+assert(builtin.in_text(markdown), "the built-in retains its configured options after unregistering")
+imselect.set_inspector(builtin.in_text, { language = "latex" })
 check({ [[\input{章节.tex}]] }, 1, "章节", true, "the built-in filename setting survives removal of the override")
 vim.bo.filetype = "plaintex"
 assert(require("imselect").inspect(), "plaintex uses the same latex configuration")

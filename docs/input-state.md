@@ -62,8 +62,8 @@ that is not the intended behavior of deferred handling.
 
 主流程分别保存模式是否要求 ASCII，以及合并后的总要求。Insert 的模式本身不
 要求 ASCII，改由当前缓冲区选中的 inspector 判断光标上下文；搜索允许恢复；其余模式
-要求 ASCII。按 buffer、language、global 顺序选择第一个已注册的 inspector，
-均未注册时使用内置语法判断。每次只调用一个 inspector，且只在 Insert 中求值。
+要求 ASCII。按 buffer、language、global 顺序选择 inspector，
+global 的初始值就是内置语法判断。每次只调用一个 inspector，且只在 Insert 中求值。
 
 Insert 包含 `ic`（补全）和 `ix`（CTRL-X）等子模式，按 mode 的 `i` 前缀识别。
 这些子模式仍使用光标上下文要求，彼此切换不会激活模式的 ASCII 要求；否则每次
@@ -80,7 +80,7 @@ Insert 包含 `ic`（补全）和 `ix`（CTRL-X）等子模式，按 mode 的 `i
 
 The core caches whether the mode requires ASCII separately from the combined
 requirement. Insert delegates cursor classification to the first registered inspector
-in buffer, language, global order, falling back to built-in syntax detection.
+in buffer, language, global order; global initially uses built-in syntax detection.
 Search permits restoration; other modes require ASCII. Only one inspector runs,
 and only in Insert mode.
 
@@ -115,24 +115,33 @@ to mode-aware switching.
 
 通用解析和注入树选择见 [syntax.lua](../lua/imselect/syntax.lua)，LaTeX 规则和参数分类见
 [inspector/builtin/latex.lua](../lua/imselect/inspector/builtin/latex.lua)。公共入口每次只解析一次，语言 inspector
-复用已取得的上下文；LaTeX 模块统一持有配置，`setup` 更新共享选项，`in_text` 直接读取。
-注册表只负责选择函数，移除覆盖不会重置模块配置。
+复用已取得的上下文。内置通用语法判断是 global 的初始值；LaTeX 是默认 language 条目。
+外层 `setup` 复制 language 配置，将 opts 表替换成对应内置模块 `setup(opts)` 返回的 inspector，
+函数条目直接使用，不加载相应内置模块。默认 language 配置包含 `latex = {}`。
+模块加载时不自行初始化，内层 `setup` 根据选项构建共享规则，`in_text` 直接查表。
+移除 language 条目后使用 global，不会通过 global 重新加载或选择语言 inspector。
 
-See [syntax.lua](../lua/imselect/syntax.lua) for shared parsing and injection selection,
-and [inspector/builtin/latex.lua](../lua/imselect/inspector/builtin/latex.lua) for LaTeX rules and argument
-classification. Language inspectors reuse the context parsed by the common entry
-point. The LaTeX module owns its shared options: `setup` updates them and `in_text`
-reads them directly. The registry only selects functions; removing an override does
-not reset the module configuration.
+See [syntax.lua](../lua/imselect/syntax.lua) for shared parsing, injection selection
+and generic global classification, and [inspector/builtin/latex.lua](../lua/imselect/inspector/builtin/latex.lua)
+for LaTeX rules. Built-in generic classification is the initial global inspector;
+LaTeX is a default language entry. The outer `setup` copies language configuration,
+replaces options tables with the inspector returned by each built-in module's
+`setup(opts)`. Function entries are used directly without loading the corresponding
+built-in. Default language configuration includes `latex = {}`. Module loading does
+not initialize rules; the inner `setup` builds shared rules for `in_text` to read.
+Removing a language entry selects global, which never reloads or dispatches to a
+language inspector.
 
 LaTeX 的命令参数签名集中在 `command_args`：`[0]` 表示已解析的可选参数，`[1..n]`
-表示必选参数。`file` 遵循文件名配置，`ascii` 固定 ASCII，`text` 恢复输入法，
+表示必选参数。文件参数在 setup 时根据文件名配置转换为 `ascii` 或 `text`；运行时只保留
+`ascii` 固定 ASCII、`text` 恢复输入法，以及
 `inherit` 跳过当前参数的默认分类，继续查询外层语境。未知参数也继续查询外层，但签名中
 显式写出 `inherit` 可以明确记录命令的用途。普通参数与空参数错误恢复共用这张表。
 
 LaTeX command signatures live in `command_args`: `[0]` describes parsed optional
-arguments and `[1..n]` describe required arguments. `file` follows filename options,
-`ascii` selects ASCII, `text` restores input, and `inherit` skips the argument's
+arguments and `[1..n]` describe required arguments. Setup resolves file arguments
+to `ascii` or `text` according to filename options. At runtime, `ascii` selects
+ASCII, `text` restores input, and `inherit` skips the argument's
 default classification and continues outward. Unknown arguments also continue
 outward; an explicit `inherit` documents the known signature. Parsed arguments and
 empty-argument recovery share this table.

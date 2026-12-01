@@ -5,8 +5,9 @@ local M = {}
 ---@field buffer? boolean|integer True/0 selects the current buffer; mutually exclusive with language.
 ---@field language? string|string[] Exact languages; nil selects global scope.
 
----@type Imselect.Inspector?
-local global
+local default_global = require("imselect.syntax").in_text
+---@type Imselect.Inspector
+local global = default_global
 ---@type table<string, Imselect.Inspector>
 local languages = {}
 ---@type table<integer, Imselect.Inspector>
@@ -49,7 +50,7 @@ function M.set(fn, opts)
 			languages[name] = fn
 		end
 	else
-		global = fn
+		global = fn or default_global
 	end
 end
 
@@ -58,60 +59,42 @@ end
 ---@field language? table<string, Imselect.Inspector|Imselect.LatexOptions>
 
 --- Register setup overrides in the same registry used by set_inspector().
----@param opts? Imselect.Inspectors
----@param legacy? Imselect.Inspector
-function M.setup(opts, legacy)
-	assert(opts == nil or type(opts) == "table", "inspectors must be a table")
-	opts = opts or {}
-	assert(legacy == nil or type(legacy) == "function", "inspector must be a function")
-	assert(opts.global == nil or type(opts.global) == "function", "inspectors.global must be a function")
-	assert(opts.language == nil or type(opts.language) == "table", "inspectors.language must be a table")
-	-- Validate the entire configuration before replacing any existing registrations.
-	local resolved = {}
-	for name, value in pairs(opts.language or {}) do
+---@param opts Imselect.Inspectors
+function M.setup(opts)
+	local configured = vim.tbl_extend("force", { latex = {} }, languages, vim.deepcopy(opts.language or {}))
+	-- Reject invalid registry entries before replacing existing registrations.
+	for name, value in pairs(configured) do
 		assert(type(name) == "string" and name ~= "", "language must be a nonempty string")
-		if type(value) == "table" then
-			assert(name == "latex", "no configurable built-in inspector for language: " .. name)
-		else
-			assert(type(value) == "function", "language inspector must be a function or built-in options table")
-			resolved[name] = value
-		end
-	end
-	local latex = opts.language and opts.language.latex
-	if type(latex) == "table" then
-		require("imselect.inspector.builtin.latex").setup(latex)
-		resolved.latex = require("imselect.syntax").in_text
-	end
-	if legacy ~= nil then
-		vim.notify_once(
-			"imselect: setup({ inspector = fn }) is deprecated; use setup({ inspectors = { global = fn } }).",
-			vim.log.levels.WARN
+		assert(
+			type(value) == "table" or type(value) == "function",
+			"language inspector must be a function or built-in options table"
 		)
 	end
-	if opts.global or legacy then
-		M.set(opts.global or legacy)
+	for name, value in pairs(configured) do
+		if type(value) == "table" then
+			configured[name] = require("imselect.inspector.builtin." .. name).setup(value)
+		end
 	end
-	for name, fn in pairs(resolved) do
-		M.set(fn, { language = name })
+	if opts.global then
+		M.set(opts.global)
 	end
+	languages = configured
 end
 
 ---@param buffer integer
+---@param context? Imselect.SyntaxContext
 ---@return boolean
-function M.inspect(buffer)
+function M.inspect(buffer, context)
 	---@type Imselect.Inspector?
 	local fn = buffers[buffer]
 	if fn then
 		return fn(buffer)
 	end
 	local syntax = require("imselect.syntax")
-	local context = syntax.context(buffer)
+	context = context or syntax.context(buffer)
 	fn = context.language and languages[context.language] or nil
 	fn = fn or global
-	if fn then
-		return fn(buffer, context)
-	end
-	return syntax.in_text(buffer, context)
+	return fn(buffer, context)
 end
 
 vim.api.nvim_create_autocmd("BufWipeout", {

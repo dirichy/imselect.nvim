@@ -12,6 +12,44 @@ local ok, err = pcall(function()
 		package.loaded["imselect.inspector"] = nil
 		return require("imselect")
 	end
+	-- A language replacement must not load the unused built-in.
+	package.loaded["imselect.inspector.builtin.latex"] = nil
+	local replacement = fresh()
+	replacement.setup({
+		driver = false,
+		inspectors = { language = {
+			latex = function()
+				return true
+			end,
+		} },
+	})
+	assert(
+		not package.loaded["imselect.inspector.builtin.latex"],
+		"a language replacement leaves the built-in unloaded"
+	)
+	vim.bo[first].filetype = "tex"
+	vim.opt.virtualedit = "onemore"
+	vim.api.nvim_buf_set_lines(first, 0, -1, false, { [[\input{}]] })
+	vim.api.nvim_win_set_cursor(0, { 1, 7 })
+	assert(require("imselect.syntax").context(first).root, "require a real LaTeX parser")
+	assert(replacement.inspect(), "the custom language inspector handles LaTeX")
+	replacement.set_inspector(nil, { language = "latex" })
+	assert(not replacement.inspect(), "removing the language entry selects global")
+	assert(not package.loaded["imselect.inspector.builtin.latex"], "global does not load a language inspector")
+
+	-- Default language registrations take precedence over a custom global inspector.
+	local defaults = fresh()
+	defaults.setup({ driver = false, inspectors = {
+		global = function()
+			return true
+		end,
+	} })
+	assert(not defaults.inspect(), "default LaTeX rules take precedence over custom global")
+	defaults.set_inspector(nil, { language = "latex" })
+	assert(defaults.inspect(), "removing default language rules selects custom global")
+	defaults.set_inspector(nil)
+	assert(not defaults.inspect(), "removing global restores generic syntax detection")
+	vim.bo[first].filetype = "text"
 	local imselect = fresh()
 	imselect.set_inspector(function()
 		return false
@@ -26,18 +64,16 @@ local ok, err = pcall(function()
 		},
 	}))
 	assert(not imselect.inspect(), "invalid setup must not partially replace existing registrations")
-	for _, language in ipairs({ { latex = { filename_ascii = "text" } }, { unknown = {} } }) do
-		assert(not pcall(imselect.setup, {
-			driver = false,
-			inspectors = {
-				global = function()
-					return true
-				end,
-				language = language,
-			},
-		}))
-		assert(not imselect.inspect(), "invalid built-in options must not partially replace registrations")
-	end
+	assert(not pcall(imselect.setup, {
+		driver = false,
+		inspectors = {
+			global = function()
+				return true
+			end,
+			language = { unknown = {} },
+		},
+	}))
+	assert(not imselect.inspect(), "a missing built-in must not replace existing registrations")
 	assert(
 		not pcall(imselect.set_inspector, {}, { language = "latex" }),
 		"runtime registration only accepts functions or nil"

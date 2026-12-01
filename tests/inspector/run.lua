@@ -1,11 +1,12 @@
 vim.opt.rtp:prepend(vim.fn.getcwd())
+require("imselect").setup({ driver = false })
 local support = dofile("tests/support/inspector.lua")
 local mode, language, adapter = arg[1] or "regression", arg[2], arg[3]
 assert(
 	mode == "regression" or mode == "capability",
 	"usage: run.lua [regression|capability] [language] [inspector.lua]"
 )
-local inspect = require("imselect.syntax").in_text
+local inspect = require("imselect.inspector").inspect
 if adapter then
 	inspect = dofile(adapter)
 end

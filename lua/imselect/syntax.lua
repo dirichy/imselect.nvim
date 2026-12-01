@@ -1,5 +1,8 @@
 local M = {}
 
+-- Content nodes extend at the insertion point; closing tokens are separate leaves.
+M.extendable_nodes = { comment_content = true, line_comment = true, comment = true }
+
 -- Nearest classified ancestor wins; interpolation can override a surrounding string.
 local common = {
 	string = true,
@@ -93,35 +96,15 @@ function M.in_text(buffer, context)
 	if not root then
 		return true
 	end
-	local row, col, language = context.row, context.col, context.language
-
-	local text
-	if language == "latex" then
-		text = require("imselect.inspector.builtin.latex").in_text(context)
+	local row, col = context.row, context.col
+	local node
+	local left = col > 0 and root:descendant_for_range(row, col - 1, row, col - 1) or nil
+	if left and M.extendable_nodes[left:type()] then
+		node = left
 	else
-		text = in_text(root:named_descendant_for_range(row, col, row, col), language or "")
+		node = root:named_descendant_for_range(row, col, row, col)
 	end
-	if text then
-		return true
-	end
-	-- Line comments end before the insertion point at EOL, but typing extends them.
-	local line = vim.api.nvim_buf_get_lines(buffer, row, row + 1, false)[1] or ""
-	if col > 0 and col == #line then
-		local node = root:named_descendant_for_range(row, col - 1, row, col - 1)
-		while node do
-			local kind = node:type()
-			if kind == "comment" or kind == "line_comment" then
-				local last = node:child(node:child_count() - 1)
-				-- An explicit closing delimiter ends a block comment.
-				return not last or last:named()
-			end
-			if common[kind] ~= nil then
-				break
-			end
-			node = node:parent()
-		end
-	end
-	return false
+	return in_text(node, context.language or "")
 end
 
 return M

@@ -45,7 +45,9 @@ Inspectors are evaluated only in Insert mode, including completion submodes.
 | `{ buffer = bufnr }` | Specified valid buffer |
 
 `buffer` and `language` are mutually exclusive; `buffer = false` leaves buffer scope
-unselected. Selection order is **buffer > language > global > built-in syntax detection**.
+unselected. Selection order is **buffer > language > global**; global defaults to built-in
+syntax detection. LaTeX is registered in language scope by default, so a global
+override does not replace it; use `inspectors.language.latex` to do so.
 Only the selected inspector runs; `false` is not a fallback signal. Language names
 are parser names, so `latex` covers both `tex` and `plaintex` buffers and LaTeX
 injections. Markdown prose may be in a `markdown_inline` injection. An unregistered
@@ -79,10 +81,12 @@ the saved input method in paths even inside math; class and package identifiers
 always stay ASCII. Setup updates the shared LaTeX module configuration; direct
 `in_text` calls and injected LaTeX use the same options. It does not create separate
 classifiers with different options.
-Currently LaTeX is the configurable built-in inspector; tables for unsupported
-languages are rejected. Runtime `set_inspector` accepts only functions or nil;
-removing a language override falls back to global, or to the configured built-in
-without a global override. Removing an override does not reset built-in options.
+An options table loads the built-in module matching the language name; currently
+LaTeX provides such a module. Runtime `set_inspector` accepts only functions or nil;
+removing a language override uses global. Removing a global override restores the
+generic built-in global inspector; language registrations remain unchanged.
+Unregistering a language does not reset that module's options, but global does not
+select its classifier again.
 
 Only alphabetic command names continue at the insertion point. Single-character
 control symbols such as `\%`, `\}` and `\\` end immediately; a trailing `*` also
@@ -108,8 +112,7 @@ command names still take precedence. The recognized families include:
 Only arguments represented as children of their command are associated with these
 signatures. Parsed optional arguments do not shift required-argument positions.
 Forms split into unrelated sibling nodes, such as some bracketed command variants,
-are not reconstructed. Environment-specific arguments, including `tabular` columns,
-remain outside this command table.
+are not reconstructed.
 
 Keys and unrecognized key-value option values use ASCII, including braced dimensions
 and booleans. Only these known prose values restore input, with or without braces:
@@ -252,7 +255,8 @@ Buffer 覆盖在解析前运行，只接收 buffer 编号。Inspector 仅在 Ins
 | `{ buffer = bufnr }` | 指定的有效 buffer |
 
 `buffer` 与 `language` 互斥；`buffer = false` 表示不选择 buffer 作用域。
-优先级为 **buffer > language > global > 内置语法判断**，只调用选中的 inspector；
+优先级为 **buffer > language > global**，global 默认就是内置通用语法判断。LaTeX 默认注册在 language 作用域，
+因此 global 覆盖不会替换它；请用 `inspectors.language.latex` 覆盖。只调用选中的 inspector；
 `false` 不表示继续回退。语言名使用 parser 名称，因此 `latex` 同时覆盖 `tex`、`plaintex`
 缓冲区和 LaTeX 注入。Markdown 正文也可能属于 `markdown_inline` 注入。
 未注册的注入语言使用 global，不继承宿主语言的 inspector。
@@ -281,9 +285,10 @@ Buffer 覆盖在卸载、`:bdelete` 和 filetype 改变后仍保留，在 `BufWi
 `inspectors.language.latex = { filename_ascii = false }`。
 设置后，文件路径即使位于数学环境中也会恢复保存的输入法；类名和宏包名始终使用 ASCII。
 Setup 更新 LaTeX 模块的共享配置，直接调用 `in_text` 和 LaTeX 注入也使用同一份选项，
-不生成不同配置的判断函数。目前支持 opts 表的内置 inspector 为 LaTeX，
-其他语言传表会报错。运行时的 `set_inspector` 只接受函数或 nil；移除语言覆盖后使用 global，
-没有 global 时使用已配置的内置判断。移除覆盖不会重置内置选项。
+不生成不同配置的判断函数。Opts 表按语言名加载对应的内置模块，目前提供 LaTeX 模块。
+运行时的 `set_inspector` 只接受函数或 nil；移除语言覆盖后使用 global，
+移除 global 覆盖则恢复内置通用 global inspector，language 注册保持不变。
+移除 language 不重置模块选项，但 global 不会重新选择该语言的分类函数。
 
 只有字母命令名在插入点处可继续输入。`\%`、`\}`、`\\` 等单字符控制符号结束后，
 立即按外层语境判断；尾随 `*` 同样结束字母命令名。单个反斜杠仍表示开始输入 ASCII 命令。
@@ -305,8 +310,6 @@ Parser 也将 `@` 视为命令名的一部分。
 
 只对作为命令子节点的参数应用签名；已解析的可选参数不改变必选参数序号。
 部分带方括号形式被 parser 拆为无关的相邻节点，暂不重建其关联。
-`tabular` 列格式等环境参数也暂不纳入命令参数表。
-
 键名和未知键值选项的值默认使用 ASCII，包括花括号包住的尺寸和布尔值。
 只有以下明确的正文值恢复输入法，是否使用花括号不影响分类：
 
