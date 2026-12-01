@@ -62,7 +62,7 @@ that is not the intended behavior of deferred handling.
 
 主流程分别保存模式是否要求 ASCII，以及合并后的总要求。Insert 的模式本身不
 要求 ASCII，改由当前缓冲区选中的 inspector 判断光标上下文；搜索允许恢复；其余模式
-要求 ASCII。按 buffer、filetype、global 顺序选择第一个已注册的 inspector，
+要求 ASCII。按 buffer、language、global 顺序选择第一个已注册的 inspector，
 均未注册时使用内置语法判断。每次只调用一个 inspector，且只在 Insert 中求值。
 
 Insert 包含 `ic`（补全）和 `ix`（CTRL-X）等子模式，按 mode 的 `i` 前缀识别。
@@ -80,7 +80,7 @@ Insert 包含 `ic`（补全）和 `ix`（CTRL-X）等子模式，按 mode 的 `i
 
 The core caches whether the mode requires ASCII separately from the combined
 requirement. Insert delegates cursor classification to the first registered inspector
-in buffer, filetype, global order, falling back to built-in syntax detection.
+in buffer, language, global order, falling back to built-in syntax detection.
 Search permits restoration; other modes require ASCII. Only one inspector runs,
 and only in Insert mode.
 
@@ -113,9 +113,40 @@ use ASCII. Injected languages use their own classification rules. Incomplete syn
 follows the parser's current tree. Unavailable parsers or parse failures fall back
 to mode-aware switching.
 
-具体节点规则与边界处理见 [syntax.lua](../lua/imselect/syntax.lua)。
+通用解析和注入树选择见 [syntax.lua](../lua/imselect/syntax.lua)，LaTeX 规则和参数分类见
+[inspector/builtin/latex.lua](../lua/imselect/inspector/builtin/latex.lua)。公共入口每次只解析一次，语言 inspector
+复用已取得的上下文；LaTeX 模块统一持有配置，`setup` 更新共享选项，`in_text` 直接读取。
+注册表只负责选择函数，移除覆盖不会重置模块配置。
 
-See [syntax.lua](../lua/imselect/syntax.lua) for node rules and boundary handling.
+See [syntax.lua](../lua/imselect/syntax.lua) for shared parsing and injection selection,
+and [inspector/builtin/latex.lua](../lua/imselect/inspector/builtin/latex.lua) for LaTeX rules and argument
+classification. Language inspectors reuse the context parsed by the common entry
+point. The LaTeX module owns its shared options: `setup` updates them and `in_text`
+reads them directly. The registry only selects functions; removing an override does
+not reset the module configuration.
+
+LaTeX 的命令参数签名集中在 `command_args`：`[0]` 表示已解析的可选参数，`[1..n]`
+表示必选参数。`file` 遵循文件名配置，`ascii` 固定 ASCII，`text` 恢复输入法，
+`inherit` 跳过当前参数的默认分类，继续查询外层语境。未知参数也继续查询外层，但签名中
+显式写出 `inherit` 可以明确记录命令的用途。普通参数与空参数错误恢复共用这张表。
+
+LaTeX command signatures live in `command_args`: `[0]` describes parsed optional
+arguments and `[1..n]` describe required arguments. `file` follows filename options,
+`ascii` selects ASCII, `text` restores input, and `inherit` skips the argument's
+default classification and continues outward. Unknown arguments also continue
+outward; an explicit `inherit` documents the known signature. Parsed arguments and
+empty-argument recovery share this table.
+
+```lua
+["\\textcolor"] = { [0] = "ascii", "ascii", "inherit" },
+["\\newacronym"] = { [0] = "ascii", "ascii", "text", "text" },
+```
+
+Semantics references / 语义来源：
+[text fonts](https://github.com/latex3/latex2e/blob/develop/base/ltfntcmd.dtx),
+[lengths](https://github.com/latex3/latex2e/blob/develop/base/ltlength.dtx),
+[counters](https://github.com/latex3/latex2e/blob/develop/base/ltcounts.dtx),
+[colors](https://github.com/latex3/latex2e/blob/develop/required/graphics/color.dtx).
 
 ## WSL WinIME 驱动 / WSL WinIME driver
 

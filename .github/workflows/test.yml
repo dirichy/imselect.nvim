@@ -52,9 +52,18 @@ jobs:
           export XDG_DATA_HOME="$RUNNER_TEMP/data"
           mkdir -p "$XDG_DATA_HOME/nvim/site/parser"
           cp .dev/latex/parser/latex.so "$XDG_DATA_HOME/nvim/site/parser/"
-          for test in tests/*.lua; do
+          for test in tests/*.lua tests/inspector/*.lua; do
             nvim --headless -u NONE -i NONE -l "$test" || exit 1
           done
+          # Capability mismatches are informational; parser or inspector errors still fail.
+          IMSELECT_INSPECTOR_REPORT="$RUNNER_TEMP/inspector-capabilities.json" \
+            nvim --headless -u NONE -i NONE -l tests/inspector/run.lua capability
+      - uses: actions/upload-artifact@v4.6.2
+        if: always()
+        with:
+          name: inspector-capabilities
+          path: ${{ runner.temp }}/inspector-capabilities.json
+          if-no-files-found: warn
 
   linux:
     name: Native ${{ matrix.driver }}

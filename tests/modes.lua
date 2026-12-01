@@ -34,7 +34,7 @@ local ok, err = pcall(function()
 		end
 		require("imselect").setup({
 			driver = "test",
-			inspector = inspector,
+			inspectors = { global = inspector },
 		})
 	]],
 		{}

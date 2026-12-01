@@ -9,59 +9,129 @@ Input method control and editing-context classification are independent.
 
 ### Custom inspectors
 
-Override the default cursor inspector:
+Built-in syntax detection, including LaTeX, is enabled by default. During setup,
+pass an options table to configure a built-in language inspector, or a function to
+replace it:
 
 ```lua
 require("imselect").setup({
-    inspector = function(bufnr)
-        return vim.bo[bufnr].filetype == "text"
-    end,
+    inspectors = {
+        global = function(bufnr, context)
+            return context.language == "text"
+        end,
+        language = {
+            latex = { filename_ascii = false },
+        },
+    },
 })
 ```
 
-The inspector receives the buffer number and returns:
-
-- `true`: restore the saved input state.
-- `false`: temporarily select ASCII.
-
-Inspectors are evaluated only in Insert mode, including completion submodes. Mode requirements are handled independently by the core.
+An inspector receives the buffer number and returns `true` to restore the saved
+input state, or `false` to select ASCII. Existing one-argument functions remain valid.
+Language and global inspectors also receive an optional second argument containing
+`language`, `root` (the active Tree-sitter root), `buffer`, `row` and `col` (zero-based
+byte position). `root` is nil when parsing is unavailable; `language` can be nil for
+an empty filetype. Buffer overrides run before parsing and receive only the buffer.
+Inspectors are evaluated only in Insert mode, including completion submodes.
 
 `require("imselect").set_inspector(fn, opts)` registers or replaces an inspector:
 
 | `opts` | Scope |
 | --- | --- |
 | Omitted or `{}` | Global |
-| `{ filetype = "lua" }` | Exact buffer filetype |
-| `{ filetype = { "text", "markdown" } }` | Each listed filetype |
+| `{ language = "latex" }` | Active Tree-sitter language |
+| `{ language = { "markdown", "markdown_inline" } }` | Each listed language |
 | `{ buffer = true }` or `{ buffer = 0 }` | Current buffer |
 | `{ buffer = bufnr }` | Specified valid buffer |
 
-`buffer` and `filetype` are mutually exclusive; `buffer = false` leaves buffer
-scope unselected. The most specific registered inspector wins:
-**buffer > filetype > global > built-in syntax detection**. Only that function is
-called; `false` means ASCII, not fallback to another inspector. Filetype matching
-uses the exact `vim.bo[bufnr].filetype`, including compound filetypes.
+`buffer` and `language` are mutually exclusive; `buffer = false` leaves buffer scope
+unselected. Selection order is **buffer > language > global > built-in syntax detection**.
+Only the selected inspector runs; `false` is not a fallback signal. Language names
+are parser names, so `latex` covers both `tex` and `plaintex` buffers and LaTeX
+injections. Markdown prose may be in a `markdown_inline` injection. An unregistered
+injected language falls back to global, rather than its host language's inspector.
 
-Pass `nil` instead of a function to remove the override at that scope. Removing
-the global override restores built-in syntax detection. Registration works before
-or after `setup()`; an explicit `setup({ inspector = fn })` sets the global
-override without changing filetype or buffer registrations. Changes take effect
-on the next update; use `require("imselect").update()` to apply immediately after
-initialization.
+The host language comes from `vim.treesitter.language.get_lang(filetype)`; the built-in
+`tex`/`plaintex` aliases use `latex` unless explicitly mapped to another language.
+With a usable parser, the active injected tree determines the language instead.
+Without one, host-language and global overrides can still run; built-in detection
+preserves mode-only switching. No separate filetype-to-language table or alias cache
+is maintained, so `vim.treesitter.language.register()` changes apply immediately.
 
-The inspector module owns all registrations and a single `BufWipeout` cleanup
-autocmd. Buffer overrides survive unload, `:bdelete`, and filetype changes, and
-release their function references when the buffer is wiped. Inspectors are
-resolved on each inspection, so changing an override or filetype needs no cache
-invalidation. Storage uses Lua tables, matching pairwise's buffer lifecycle.
+Pass nil to remove an override. Setup and runtime registration use the same registry;
+setup only replaces scopes explicitly supplied. Buffer overrides survive unload,
+`:bdelete` and filetype changes, and are released on `BufWipeout`. Registration works
+before or after setup; changes take effect on the next update, or immediately with
+`require("imselect").update()` after initialization.
 
-Migration: the former `strategy`, `strategy_provider`, and `add_strategy` APIs have
-been removed. Replace `strategy.strategy_provider.default.inspecter` with the
-top-level `inspector` setup option, and `set_inspecter(bufnr, fn)` with
-`set_inspector(fn, { buffer = bufnr })`. Replace filetype-based `condition` and
-`priority` selection with scoped registrations; move cursor-dependent decisions
-into the inspector itself. For one scope, the last registration replaces the
-previous one.
+Migration: `setup({ inspector = fn })` remains supported with one warning per session;
+use `setup({ inspectors = { global = fn } })` instead. If both are present, the new
+global wins. Replace `set_inspector(fn, { filetype = ... })` with a `language` scope
+using parser names (for example, `tex` becomes `latex`). The former `strategy`,
+`strategy_provider`, `add_strategy` and misspelled `set_inspecter` APIs remain removed.
+
+#### Built-in LaTeX inspector
+
+The built-in LaTeX rules require a LaTeX Tree-sitter parser, without VimTeX or syntax
+highlighting. File and directory paths use ASCII by default. To allow text input,
+set `inspectors.language.latex = { filename_ascii = false }`, as above. This restores
+the saved input method in paths even inside math; class and package identifiers
+always stay ASCII. Setup updates the shared LaTeX module configuration; direct
+`in_text` calls and injected LaTeX use the same options. It does not create separate
+classifiers with different options.
+Currently LaTeX is the configurable built-in inspector; tables for unsupported
+languages are rejected. Runtime `set_inspector` accepts only functions or nil;
+removing a language override falls back to global, or to the configured built-in
+without a global override. Removing an override does not reset built-in options.
+
+Only alphabetic command names continue at the insertion point. Single-character
+control symbols such as `\%`, `\}` and `\\` end immediately; a trailing `*` also
+ends the alphabetic name. The following insertion point uses its surrounding context.
+A lone backslash still starts an ASCII command. The parser also treats `@` as part
+of a command name.
+
+Known command arguments use their declared role, while nested math, references and
+command names still take precedence. The recognized families include:
+
+| Arguments | Behavior |
+| --- | --- |
+| Text-font commands such as `\textrm`, `\textnormal`, `\textbf`, `\emph`, and `\mbox` | Prose, including inside math |
+| `\ensuremath` content | ASCII, with explicit nested text still allowed |
+| `\nameref`, glossary/acronym references, and declaration identifiers | ASCII |
+| `\newacronym` short/long names and `\newtheorem` titles | Prose |
+| `\num`, `\si`, `\qty`, `\SI`, spacing, length, counter and rule dimensions | ASCII |
+| Basic `\parbox{width}{content}` | ASCII width, prose content |
+| Color names/models/specifications | ASCII |
+| `\textcolor` content | Inherit the surrounding prose or math context |
+| `\colorbox` and `\fcolorbox` content | Prose |
+
+Only arguments represented as children of their command are associated with these
+signatures. Parsed optional arguments do not shift required-argument positions.
+Forms split into unrelated sibling nodes, such as some bracketed command variants,
+are not reconstructed. Environment-specific arguments, including `tabular` columns,
+remain outside this command table.
+
+Keys and unrecognized key-value option values use ASCII, including braced dimensions
+and booleans. Only these known prose values restore input, with or without braces:
+
+| Owner | Keys |
+| --- | --- |
+| `\usepackage` / `\RequirePackage` loading `hyperref` | `pdftitle`, `pdfauthor`, `pdfsubject`, `pdfkeywords` |
+| `\includegraphics` | `alt`, `actualtext` |
+
+Nested commands, references and math follow their own context. The implementation
+uses parsed key/value nodes and their owners, without a line-based lookback limit.
+Unknown command arguments keep the surrounding prose or math context.
+
+For ordinary editing states, the inspector also uses command and delimiter tokens
+retained inside `ERROR` nodes: empty file/class arguments, empty hyperlink fields,
+and the equals sign before a prose option value. It follows the local argument
+structure, without scanning entire lines or treating every error as prose or code.
+Comments, code environments and escaped command text retain their normal policy.
+Other incomplete syntax still follows the parser's current tree.
+
+`\hypersetup{...}` is parsed as an ordinary command argument, not key/value nodes;
+it retains the ordinary argument policy rather than applying the table above.
 
 ### Custom drivers
 
@@ -149,53 +219,111 @@ See the [driver implementations](../lua/imselect/driver/) for examples.
 
 ### 自定义 inspector
 
-覆盖默认的光标上下文判断函数：
+内置语法判断（包括 LaTeX）默认开启。Setup 中可用 opts 表配置内置语言 inspector，
+也可传函数替换它：
 
 ```lua
 require("imselect").setup({
-    inspector = function(bufnr)
-        return vim.bo[bufnr].filetype == "text"
-    end,
+    inspectors = {
+        global = function(bufnr, context)
+            return context.language == "text"
+        end,
+        language = {
+            latex = { filename_ascii = false },
+        },
+    },
 })
 ```
 
-判断函数接收缓冲区编号，返回：
+Inspector 接收 buffer 编号，返回 `true` 恢复保存的输入状态，返回 `false` 使用 ASCII。
+已有的单参数函数仍可使用。语言和全局 inspector 还会收到可选的第二个参数，其中包含
+`language`、`root`（当前 Tree-sitter 树根）、`buffer`、`row` 和 `col`（从零开始的字节位置）。
+无法解析时 `root` 为 nil，空 filetype 的 `language` 也可能为 nil。
+Buffer 覆盖在解析前运行，只接收 buffer 编号。Inspector 仅在 Insert 模式（含补全子模式）求值。
 
-- `true`：恢复保存的输入状态。
-- `false`：临时切换为 ASCII。
-
-判断函数只在 Insert 模式（含补全子模式）中求值。模式自身的要求由核心独立处理。
-
-通过 `require("imselect").set_inspector(fn, opts)` 注册或替换判断函数：
+通过 `require("imselect").set_inspector(fn, opts)` 注册或替换：
 
 | `opts` | 作用域 |
 | --- | --- |
 | 省略或 `{}` | 全局 |
-| `{ filetype = "lua" }` | 精确匹配 buffer 的 filetype |
-| `{ filetype = { "text", "markdown" } }` | 列出的每个 filetype |
+| `{ language = "latex" }` | 光标处的 Tree-sitter 语言 |
+| `{ language = { "markdown", "markdown_inline" } }` | 列出的每个语言 |
 | `{ buffer = true }` 或 `{ buffer = 0 }` | 当前 buffer |
 | `{ buffer = bufnr }` | 指定的有效 buffer |
 
-`buffer` 与 `filetype` 互斥；`buffer = false` 表示不选择 buffer 作用域。
-按 **buffer > filetype > global > 内置语法判断** 选择最具体的已注册函数，
-每次只调用一个函数；返回 `false` 表示使用 ASCII，不会继续回退。
-Filetype 按 `vim.bo[bufnr].filetype` 精确匹配，复合 filetype 也按完整名称匹配。
+`buffer` 与 `language` 互斥；`buffer = false` 表示不选择 buffer 作用域。
+优先级为 **buffer > language > global > 内置语法判断**，只调用选中的 inspector；
+`false` 不表示继续回退。语言名使用 parser 名称，因此 `latex` 同时覆盖 `tex`、`plaintex`
+缓冲区和 LaTeX 注入。Markdown 正文也可能属于 `markdown_inline` 注入。
+未注册的注入语言使用 global，不继承宿主语言的 inspector。
 
-传入 `nil` 移除对应作用域的覆盖；移除全局覆盖后恢复内置语法判断。
-可在 `setup()` 前后注册；显式 `setup({ inspector = fn })` 设置全局覆盖，
-保留已注册的 filetype 和 buffer 覆盖。修改在下次更新时生效；初始化后可调用
-`require("imselect").update()` 立即应用。
+宿主语言通过 `vim.treesitter.language.get_lang(filetype)` 获取；现有的 `tex`／`plaintex`
+别名使用 `latex`，用户显式映射到其他语言时优先采用用户映射。有可用 parser 时，改用光标处
+实际的注入树语言。没有 parser 时仍可选择宿主语言或全局覆盖；内置判断退回按模式切换。
+不单独维护完整的 filetype 映射表，也不缓存别名，因此 `vim.treesitter.language.register()`
+的修改立即生效。
 
-Inspector 模块统一持有注册表和一个 `BufWipeout` 清理 autocmd。
-Buffer 覆盖在卸载、`:bdelete` 或 filetype 改变后仍保留，wipe 时释放函数引用。
-每次判断直接解析三层作用域，因此修改注册或 filetype 无需缓存失效逻辑。
-使用 Lua 表存储，与 pairwise 的 buffer 生命周期一致。
+传入 nil 移除覆盖。Setup 和运行时注册使用同一份注册表，setup 只替换显式提供的作用域。
+Buffer 覆盖在卸载、`:bdelete` 和 filetype 改变后仍保留，在 `BufWipeout` 时释放。
+可在 setup 前后注册，修改在下次更新时生效；初始化后可调用 `require("imselect").update()`
+立即应用。
 
-迁移：原 `strategy`、`strategy_provider` 和 `add_strategy` API 已移除。
-将 `strategy.strategy_provider.default.inspecter` 改为顶层 `inspector` 配置，
-将 `set_inspecter(bufnr, fn)` 改为 `set_inspector(fn, { buffer = bufnr })`。
-基于 filetype 的 `condition` 和 `priority` 改用作用域注册；依赖光标上下文的判断
-放进 inspector 函数。同一作用域后注册的函数替换前一个。
+迁移：`setup({ inspector = fn })` 暂时兼容，每个会话只警告一次；改用
+`setup({ inspectors = { global = fn } })`。两者同时提供时，新 global 优先。
+将 `set_inspector(fn, { filetype = ... })` 改为 `language` 作用域，并使用 parser 名称，
+例如 `tex` 改为 `latex`。原 `strategy`、`strategy_provider`、`add_strategy` 和拼写错误的
+`set_inspecter` API 仍已移除。
+
+#### 内置 LaTeX inspector
+
+内置 LaTeX 规则需要 LaTeX Tree-sitter parser，不需要 VimTeX 或语法高亮。
+文件名和目录默认使用 ASCII。需要中文输入时，按上方示例设置
+`inspectors.language.latex = { filename_ascii = false }`。
+设置后，文件路径即使位于数学环境中也会恢复保存的输入法；类名和宏包名始终使用 ASCII。
+Setup 更新 LaTeX 模块的共享配置，直接调用 `in_text` 和 LaTeX 注入也使用同一份选项，
+不生成不同配置的判断函数。目前支持 opts 表的内置 inspector 为 LaTeX，
+其他语言传表会报错。运行时的 `set_inspector` 只接受函数或 nil；移除语言覆盖后使用 global，
+没有 global 时使用已配置的内置判断。移除覆盖不会重置内置选项。
+
+只有字母命令名在插入点处可继续输入。`\%`、`\}`、`\\` 等单字符控制符号结束后，
+立即按外层语境判断；尾随 `*` 同样结束字母命令名。单个反斜杠仍表示开始输入 ASCII 命令。
+Parser 也将 `@` 视为命令名的一部分。
+
+已知命令的参数按声明的用途分类，嵌套公式、引用和命令名仍优先判断。当前覆盖：
+
+| 参数 | 行为 |
+| --- | --- |
+| `\textrm`、`\textnormal`、`\textbf`、`\emph`、`\mbox` 等正文样式命令 | 正文，数学环境中也可恢复输入法 |
+| `\ensuremath` 内容 | ASCII，内部显式正文仍可恢复输入法 |
+| `\nameref`、glossary／acronym 引用和声明中的标识符 | ASCII |
+| `\newacronym` 的简称／全称、`\newtheorem` 的显示标题 | 正文 |
+| `\num`、`\si`、`\qty`、`\SI`，以及间距、长度、计数器和标尺尺寸 | ASCII |
+| 基本形式 `\parbox{width}{content}` | 宽度 ASCII，内容为正文 |
+| 颜色名、模型和颜色值 | ASCII |
+| `\textcolor` 的内容 | 继承外层正文或数学语境 |
+| `\colorbox`、`\fcolorbox` 的内容 | 正文 |
+
+只对作为命令子节点的参数应用签名；已解析的可选参数不改变必选参数序号。
+部分带方括号形式被 parser 拆为无关的相邻节点，暂不重建其关联。
+`tabular` 列格式等环境参数也暂不纳入命令参数表。
+
+键名和未知键值选项的值默认使用 ASCII，包括花括号包住的尺寸和布尔值。
+只有以下明确的正文值恢复输入法，是否使用花括号不影响分类：
+
+| 所属命令 | Key |
+| --- | --- |
+| 加载 `hyperref` 的 `\usepackage` / `\RequirePackage` | `pdftitle`、`pdfauthor`、`pdfsubject`、`pdfkeywords` |
+| `\includegraphics` | `alt`、`actualtext` |
+
+嵌套命令、引用和数学公式遵循更内层的语境。实现使用解析出的键值节点及所属命令，
+没有按行数限制的回查。未知命令的参数仍继承外层正文或数学语境。
+
+对于正常输入中间态，inspector 会利用 `ERROR` 节点里仍保留的命令和括号 token，
+补齐空文件／类名参数、空链接参数，以及正文选项刚输入等号时的判断。恢复依据是局部参数结构，
+不扫描整行，也不将所有错误统一视为正文或代码。注释、代码环境和转义命令文字仍沿用原有策略。
+其他未完成语法按 parser 当前的树判断。
+
+`\hypersetup{...}` 被解析成普通命令参数，没有键值节点，因此保持普通参数策略，不应用上表规则。
 
 ### 自定义驱动
 

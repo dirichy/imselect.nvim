@@ -32,8 +32,8 @@ local default_opts = {
 		end
 	end,
 	focus_event = false,
-	---@type Imselect.Inspector?
-	inspector = nil,
+	---@type Imselect.Inspectors?
+	inspectors = nil,
 }
 
 M.set_inspector = inspector.set
@@ -78,15 +78,13 @@ end
 M.setup = util.once(function(opts)
 	opts = opts or {}
 	opts = vim.tbl_deep_extend("force", default_opts, opts)
+	inspector.setup(opts.inspectors, opts.inspector)
 	local driver_name = opts.driver
 	if type(driver_name) == "function" then
 		driver_name = driver_name(opts)
 	end
 	if not driver_name then
 		return
-	end
-	if opts.inspector ~= nil then
-		M.set_inspector(opts.inspector)
 	end
 	---@type Imselect.Driver
 	M.driver = util.with_restore(require("imselect.driver." .. driver_name).setup(opts[driver_name] or {}))

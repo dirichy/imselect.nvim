@@ -84,6 +84,51 @@ local ok, err = pcall(function()
 	wait_state("i", false, "TextChangedI reparses syntax without a cursor move")
 	request("nvim_input", "<Esc>")
 	wait_state("n", false, "final Normal mode")
+
+	request(
+		"nvim_exec_lua",
+		[[
+		vim.bo.filetype = "markdown"
+		vim.api.nvim_buf_set_lines(0, 0, -1, false, { "Host prose", "```lua", "local x = 1", "```" })
+		local imselect = require("imselect")
+		imselect.set_inspector(function() return false end, { language = { "markdown", "markdown_inline" } })
+		imselect.set_inspector(function() return true end, { language = "lua" })
+		vim.api.nvim_win_set_cursor(0, { 1, 4 })
+	]],
+		{}
+	)
+	request("nvim_input", "i")
+	wait_state("i", false, "host language override selects ASCII")
+	request("nvim_win_set_cursor", 0, { 3, 6 })
+	wait_state("i", true, "entering an injected language selects its registered inspector")
+	request("nvim_win_set_cursor", 0, { 1, 4 })
+	wait_state("i", false, "leaving the injection restores the host language override")
+	request("nvim_input", "<Esc>")
+	wait_state("n", false, "Normal mode still selects ASCII after injection overrides")
+
+	request(
+		"nvim_exec_lua",
+		[=[
+		vim.bo.filetype = "tex"
+		vim.api.nvim_buf_set_lines(0, 0, -1, false, { [[\input{}]] })
+		vim.api.nvim_win_set_cursor(0, { 1, 7 })
+	]=],
+		{}
+	)
+	request("nvim_input", "i")
+	wait_state("i", false, "entering an empty auto-paired filename selects ASCII despite ERROR")
+	request("nvim_input", "a")
+	assert(vim.wait(1000, function()
+		return request("nvim_get_current_line") == [[\input{a}]]
+	end))
+	wait_state("i", false, "typing the first path character keeps ASCII as ERROR becomes a path node")
+	request("nvim_input", "<Right>")
+	wait_state("i", true, "crossing the filename closer restores outer text input")
+	request("nvim_input", "<Left><BS>")
+	assert(vim.wait(1000, function()
+		return request("nvim_get_current_line") == [[\input{}]]
+	end))
+	wait_state("i", false, "deleting back to an empty filename keeps ASCII as the path becomes ERROR")
 end)
 vim.fn.jobstop(child)
 assert(ok, err)

@@ -30,9 +30,11 @@ imselect.set_inspector(function()
 end, { buffer = second })
 imselect.setup({
 	driver = "test",
-	inspector = function()
-		return true
-	end,
+	inspectors = {
+		global = function()
+			return true
+		end,
+	},
 })
 assert(vim.deep_equal(events, { "restore" }))
 
@@ -60,7 +62,7 @@ assert(#events == 3, "queued updates must inspect the current buffer and avoid r
 
 imselect.set_inspector(function()
 	return false
-end, { filetype = "text" })
+end, { language = "text" })
 vim.bo[first].filetype = "text"
 assert(
 	vim.wait(1000, function()
@@ -69,7 +71,7 @@ assert(
 	"changing filetype must update the driver"
 )
 assert(events[4] == "temp_ascii")
-imselect.set_inspector(nil, { filetype = "text" })
+imselect.set_inspector(nil, { language = "text" })
 imselect.update()
 assert(events[5] == "restore", "removing an override takes effect on the next update")
 

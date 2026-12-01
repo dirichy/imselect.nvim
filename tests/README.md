@@ -3,18 +3,18 @@
 ## Regression / 普通回归
 
 ```sh
-for test in tests/*.lua; do
+for test in tests/*.lua tests/inspector/*.lua; do
   nvim --headless -u NONE -i NONE -l "$test" || exit 1
 done
 ```
 
 Run from the repository root. Neovim processes actual input and parses real syntax;
 editing-policy tests use `support/driver.lua`, not a platform driver. No system IME
-is changed. `syntax_latex.lua` needs a LaTeX parser; CI builds the pinned grammar.
+is changed. The inspector suites need real parsers; CI builds the pinned LaTeX grammar.
 
 在项目根目录运行。Neovim 处理真实按键、模式事件和语法树；编辑策略使用
 `support/driver.lua` 中的模拟 driver，不依赖任何平台驱动，也不切换系统输入法。
-`syntax_latex.lua` 需要 LaTeX parser，CI 会构建固定版本。
+Inspector 场景集需要真实 parser，CI 会构建固定版本的 LaTeX grammar。
 
 `restore_slow.lua` uses a test-only driver with random 200–800 ms query/write delays,
 while switching intents arrive every 5–25 ms. State writes take effect before their
@@ -37,13 +37,15 @@ Each retained file has a distinct reason / 每个文件保留的理由：
 | Test | User scenario / 使用场景 |
 | --- | --- |
 | `modes.lua` | Insert, completion, search and Ex commands use the right policy / 插入、补全、搜索和 Ex 命令的策略不同 |
-| `syntax_switch.lua` | Moving/editing across text and code, including manual IME choices / 跨语法边界移动或编辑，以及手动选择输入法 |
-| `syntax.lua` | Quotes, interpolation, injections and incomplete code / 引号、插值、注入语言和未完成代码的边界 |
-| `syntax_latex.lua` | Prose, formulas and text within formulas / 正文、公式和公式内文本 |
+| `inspector/switch.lua` | Moving/editing across text and code, including manual IME choices / 跨语法边界移动或编辑，以及手动选择输入法 |
+| `inspector/syntax.lua` | Missing-parser fallback and reparsing edits in place / 无 parser 回退与同位置修改后的重解析 |
+| `inspector/run.lua` | Shared language contracts and capability reporting / 运行共用语言场景集，严格回归或能力报告 |
+| `inspector/latex_config.lua` | LaTeX options, removal, aliases and injections / LaTeX 配置、移除覆盖、别名和注入 |
 | `buffer_switch.lua` | Switching buffers/filetypes updates input and preserves buffer overrides / 切换 buffer 或 filetype 更新输入法，保留 buffer 覆盖 |
 | `restore.lua` | Overlapping requests, latest intent, manual changes and failure retry / 请求交错、最新意图、手动选择及失败重试 |
 | `driver_selection.lua` | Selecting a usable driver and respecting user overrides / 选择可用驱动并尊重用户配置 |
-| `inspector.lua` | Scoped overrides, removal and buffer closure collection / 三层覆盖、移除和 buffer 闭包回收 |
+| `inspector/setup.lua` | Setup scopes, shared runtime registrations and legacy warnings / Setup 作用域、共享运行时注册与旧配置警告 |
+| `inspector/registry.lua` | Language/injection overrides, parser-free aliases, removal and buffer closure collection / 语言与注入覆盖、无 parser 的别名选择、移除和 buffer 闭包回收 |
 | `restore_slow.lua` | Slow asynchronous driver with random delays and dense intent changes / 慢速异步假驱动、随机延迟与密集意图变化 |
 | `wsl_winime_timeout.lua` | Queued stale deadlines cannot kill a new request; silent peers still time out / 旧超时回调不能误杀新请求，无应答仍会超时 |
 | `run.lua` | External commands fail, time out or finish asynchronously / 外部命令失败、超时和异步完成 |
@@ -66,6 +68,158 @@ executable availability because it tests environment selection, not native suppo
 
 已移除重复验证驱动参数、私有通信协议、查询次数和公共恢复逻辑的 adapter mock。
 驱动选择仍模拟操作系统和可执行文件是否存在：它验证选择规则，不证明平台支持。
+
+## Inspector scenarios / Inspector 场景
+
+```text
+tests/inspector/
+  builtin/{latex,lua,markdown}.lua       # Promised scenario IDs / 已承诺场景的 ID
+  capabilities/{latex,lua,markdown}.lua  # Complete scenario corpus / 全部能力场景
+  run.lua                              # CLI for either mode / 两种模式的入口
+  latex_config.lua, registry.lua, setup.lua    # Configuration and registration / 配置与注册
+  switch.lua, syntax.lua               # Input transitions and reparsing / 按键切换与重解析
+tests/support/inspector.lua             # Shared runner accepting an inspector function
+```
+
+The `capabilities/` language files are the single source for all scenarios. Each
+returns `filetype`, its required host `parser`, and `cases`. A case has a stable
+English `id`, `name`, `category`, marked `text`, and boolean `expected` (`true`
+restores input; `false` selects ASCII). IDs are explicit literals, independent of
+scenario names and positions, and use `language.input-group.scenario` (for example,
+`latex.normal.empty-image-path`). Keep them stable when rewording or reordering cases.
+Injection cases can override `filetype`/`parser` and require an actual `language`.
+The shared runner creates a fresh buffer per case, passes `(bufnr, context)` to the
+inspector, and deletes the buffer afterward. All IDs, names, categories, comments
+and runner output use English; source samples retain multilingual text to test UTF-8.
+
+`capabilities/` 下的语言文件是全部场景的唯一来源，返回 `filetype`、必需的宿主 `parser`
+和 `cases`。每个场景包含稳定的英文 `id`、`name`、`category`、带一个 `▏` 光标标记的
+`text` 和布尔值 `expected`（`true` 恢复输入法，`false` 使用 ASCII）。ID 使用显式常量，
+使用 `language.input-group.scenario`（例如 `latex.normal.empty-image-path`），
+不依赖名称或位置；修改描述、调整顺序时保留原 ID。
+注入场景可以覆盖 `filetype`／`parser`，
+并通过 `language` 要求实际选中对应的注入树。共用运行器为每个场景创建新 buffer，调用
+`inspector(bufnr, context)` 后删除 buffer。ID、名称、分类、注释和输出统一使用英文；
+源码样例保留多语言文字，用来验证 UTF-8。
+
+```lua
+return {
+    filetype = "tex",
+    parser = "latex",
+    cases = {
+        {
+            id = "latex.normal.empty-image-path",
+            name = "empty image path",
+            category = "files and identifiers",
+            text = [[\includegraphics{▏}]],
+            expected = false,
+        },
+    },
+}
+```
+
+The `builtin/` language files contain only IDs promised by the built-in inspector:
+
+`builtin/` 下的语言文件只列内置 inspector 承诺支持的 ID：
+
+```lua
+return {
+    "latex.normal.empty-image-path",
+}
+```
+
+The contract is always a subset of the complete corpus. Regression mode selects
+those IDs; capability mode runs the complete corpus directly. Both modes reject
+duplicate scenario IDs, duplicate promised IDs and dangling references. Failures
+include the stable ID in text and JSON reports.
+
+承诺始终是全集的子集。回归模式按 ID 筛选，能力模式直接运行全集。两种模式都会检查
+场景 ID 重复、承诺 ID 重复，以及承诺引用不存在场景的问题。文本和 JSON 失败报告均带 ID。
+
+The ID's second segment classifies the input situation independently of the semantic
+`category`; no extra per-case field is needed:
+
+| ID group | Meaning | Examples |
+| --- | --- | --- |
+| `normal` | Routine input, including prose, comments, commands and auto-closed delimiters | Plain prose, comments, `\input{▏}`, a complete string or formula |
+| `unclosed` | Input before a closing delimiter has been entered, typically without autopair | `\input{▏`, an unfinished quote or Markdown code span |
+| `unusual` | Rare, awkward or deliberately adversarial input; lower-priority coverage | A newline inside an empty file argument, repeated-option stress cases, invalid option owners |
+
+`normal` includes contexts without delimiters. The scenario runner does not install
+or simulate a specific autopair plugin. Empty auto-closed arguments and crossing an
+existing closing delimiter also belong here. Reports show passing/total counts for
+each input group, so routine-input coverage can be assessed separately.
+Changing a case's group intentionally renames its ID; update the contract references
+at the same time. Existing promises remain enforced regardless of group.
+
+ID 的第二段表示输入情形，与语义 `category` 独立，不额外增加场景字段：
+
+- `normal`：常规输入，包括正文、注释、命令，以及启用 autopair 时自动闭合的参数；不要求存在成对符号。
+- `unclosed`：未输入闭合符号的中间态，通常在未启用 autopair 时出现。
+- `unusual`：罕见、不自然或刻意构造的输入，优先级较低，例如空文件参数换行、重复选项压力场景和错误的选项所属命令。
+
+这只是按场景划分，不评价用户习惯，也不假设某个 autopair 插件的具体规则。
+运行器按三组分别报告通过数／总数，便于独立评估自然输入的覆盖。改变分组会明确改变 ID，
+需同时更新承诺引用；已有承诺无论属于哪组都继续强制验证。
+
+Run every built-in contract, or just one language:
+
+运行所有内置承诺用例，或只运行一个语言：
+
+```sh
+nvim --headless -u NONE -i NONE -l tests/inspector/run.lua
+nvim --headless -u NONE -i NONE -l tests/inspector/run.lua regression latex
+```
+
+Capability mode runs the complete language corpus. It prints per-category counts, a total percentage, and each mismatch's
+expected/actual result and marked source. Mismatches are informational; missing
+parsers, malformed cases, inspector exceptions and non-boolean results fail the run.
+CI runs both modes and uploads `inspector-capabilities.json` in the
+`inspector-capabilities` artifact. It does not use `continue-on-error` to hide execution failures.
+
+能力评估直接运行同语言的全部场景，输出分类通过数、总通过率和失败场景的
+预期／实际结果及带光标源码。判断差异允许存在；缺少 parser、场景格式错误、inspector 抛错
+或返回非布尔值仍会失败。CI 同时运行两种模式，将 JSON 报告上传到
+`inspector-capabilities` artifact，不通过 `continue-on-error` 隐藏执行错误。
+
+```sh
+nvim --headless -u NONE -i NONE -l tests/inspector/run.lua capability
+IMSELECT_INSPECTOR_REPORT=/tmp/latex-capability.json \
+  nvim --headless -u NONE -i NONE -l tests/inspector/run.lua capability latex
+```
+
+To compare another inspector, pass a Lua adapter file returning an inspector function.
+The adapter owns any plugin setup or runtime dependencies it needs. It may ignore
+the optional `context` argument. The same function can also be passed directly to
+`dofile("tests/support/inspector.lua").run(suite, inspector, label)`; the returned
+report contains totals, categories, execution errors and individual mismatches.
+
+比较其他 inspector 时，传入一个返回判断函数的 Lua adapter 文件，其插件初始化与依赖由
+adapter 自行准备；函数可忽略第二个 `context` 参数。也可直接调用
+`dofile("tests/support/inspector.lua").run(suite, inspector, label)`，返回的报告包含总数、
+分类、执行错误和各个不匹配场景。
+
+```lua
+-- /tmp/my-inspector.lua
+return require("my_inspector").inspect
+```
+
+```sh
+nvim --headless -u NONE -i NONE -l tests/inspector/run.lua capability latex /tmp/my-inspector.lua
+```
+
+Percentages describe this corpus, not real-world accuracy. Compare inspectors with
+the same corpus, parser environment and policy. This corpus uses default ASCII
+filenames; configurable text filenames are tested separately in `inspector/latex_config.lua`.
+Unpromised scenarios describe additional desired behavior, without changing the
+current regression contract. To promise an existing scenario, add its ID to `builtin/`; its source and expectation
+stay in `capabilities/`. Do not reuse retired IDs for unrelated scenarios. Real key input, automatic pairs and IME
+state transitions remain the responsibility of `switch.lua` and the existing demos.
+
+通过率仅表示这份场景集的覆盖结果，不代表真实使用准确率。比较时要固定场景集、parser 环境
+和策略；这里文件名默认 ASCII，允许中文文件名的配置另由 `inspector/latex_config.lua` 测试。
+扩展场景表达期望的新增能力，不改变现有回归承诺。能力实现后，只将 ID 加入 `builtin/`，源码和预期始终保留在 `capabilities/`。
+已停用的 ID 不用于其他场景。真实按键、自动配对和输入法状态切换仍由 `switch.lua` 与现有 demos 验证。
 
 ## Native drivers / 原生驱动
 

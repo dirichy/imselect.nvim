@@ -83,15 +83,18 @@ require("imselect").setup()
 | Markdown 行内代码 | ASCII |
 | LaTeX 正文 | 恢复输入法 |
 | LaTeX 公式 | ASCII |
-| LaTeX 内置及自定义命令名（包括紧接命令名末尾的位置） | ASCII |
+| LaTeX 字母命令名，含内置和自定义命令（包括紧接名称末尾的位置） | ASCII |
 | LaTeX `\text{...}` | 恢复输入法 |
-| LaTeX 标签名、引用键、文献键、URL、宏包名及已识别的键值选项 | ASCII |
-| LaTeX 引用附注和超链接显示文字 | 恢复输入法 |
+| LaTeX 引用键、文献键、URL、已知标识符与数值参数、文件路径及已识别的键值选项 | ASCII |
+| LaTeX 引用附注、超链接显示文字及已知正文选项值 | 恢复输入法 |
 | HTML/Vue 文本和带引号的属性值 | 恢复输入法 |
 
 Markdown 代码块中，代码使用 ASCII，注释和字符串仍可使用中文输入法。
 
-LaTeX 文件名和无法识别用途的参数沿用外层正文或数学语境。
+LaTeX 文件名和目录默认使用 ASCII，可通过下方的 LaTeX inspector 配置允许中文输入。
+其他无法识别用途的参数沿用外层正文或数学语境。
+常见正文样式命令即使在数学环境中也恢复输入法；`\textcolor` 等仅改变颜色的命令，
+其内容仍沿用外层语境。
 光标越过参数右括号后，立即按插入点的新语境切换。
 
 移动光标或编辑文本即可触发切换，无需退出 Insert 模式。
@@ -150,17 +153,23 @@ require("imselect").setup({
 ### 自定义 inspector
 
 Inspector 判断 Insert 模式下的光标上下文：`true` 恢复输入法，`false` 使用 ASCII。
-选择顺序为 **buffer > filetype > global**，默认使用内置语法判断。
+选择顺序为 **buffer > language > global**，默认使用内置语法判断。
+Language 按光标处实际的 Tree-sitter 语言选择，包含注入语言。
+内置 LaTeX 判断默认开启；语言配置可传 opts 表，或用函数覆盖。
+内置选项按语言共享，直接调用和注入语境也使用同一份配置。
 
 ```lua
 local imselect = require("imselect")
 imselect.setup({
-    inspector = function(bufnr) -- 可选的全局覆盖。
-        return vim.bo[bufnr].filetype == "text"
-    end,
+    inspectors = {
+        -- global = my_inspector, -- 可选的全局覆盖。
+        language = {
+            latex = { filename_ascii = false },
+        },
+    },
 })
 
-imselect.set_inspector(function() return true end, { filetype = { "text", "markdown" } })
+imselect.set_inspector(function() return true end, { language = { "text", "markdown_inline" } })
 imselect.set_inspector(function() return false end, { buffer = true }) -- 当前 buffer。
 imselect.set_inspector(nil, { buffer = true }) -- 移除 buffer 覆盖。
 ```
@@ -168,6 +177,9 @@ imselect.set_inspector(nil, { buffer = true }) -- 移除 buffer 覆盖。
 通过 `set_inspector(fn)` 修改全局 inspector。传入 `nil` 移除对应覆盖；移除全局覆盖后，
 恢复内置语法判断。修改在下次更新时生效，需要立即应用可调用 `imselect.update()`。
 Buffer inspector 在 `BufWipeout` 时释放。普通模式和命令行仍遵循[模式规则](#按模式切换)。
+
+旧的 `setup({ inspector = fn })` 仍可使用，每个会话仅警告一次；两种写法同时提供时，
+`inspectors.global` 优先。[语言配置、正文选项和 parser 限制](docs/extending.md#内置-latex-inspector)。
 
 ### 自定义驱动选择
 

@@ -30,31 +30,6 @@ local languages = {
 	markdown_inline = { inline = true, code_span = false, latex_block = false },
 	html = { text = true, quoted_attribute_value = true },
 	vue = { text = true, quoted_attribute_value = true },
-	latex = {
-		source_file = true,
-		inline_formula = false,
-		displayed_equation = false,
-		math_environment = false,
-		text_mode = true,
-		comment_environment = true,
-		listing_environment = false,
-		minted_environment = false,
-		luacode_environment = false,
-		pycode_environment = false,
-		sageblock_environment = false,
-		sagesilent_environment = false,
-		asy_environment = false,
-		asydef_environment = false,
-		source_code = false,
-		command_name = false,
-		todo_command_name = false,
-		curly_group_label = false,
-		curly_group_label_list = false,
-		curly_group_uri = false,
-		brack_group_key_value = false,
-		citation = false,
-		package_include = false,
-	},
 }
 
 ---@param node? TSNode
@@ -64,18 +39,7 @@ local function in_text(node, language)
 	local rules = languages[language] or {}
 	while node do
 		local kind = node:type()
-		local parent = node:parent()
-		-- Citation notes and link labels are prose even inside math.
-		if
-			language == "latex"
-			and parent
-			and (
-				kind == "brack_group" and parent:type() == "citation"
-				or kind == "curly_group" and parent:type() == "hyperlink"
-			)
-		then
-			return true
-		end
+
 		local text = rules[kind]
 		if text == nil then
 			text = common[kind]
@@ -83,57 +47,67 @@ local function in_text(node, language)
 		if text ~= nil then
 			return text
 		end
-		node = parent
+		node = node:parent()
 	end
 	return false
 end
 
---- Classify the insertion point; unavailable parsers preserve mode-only switching.
----@param buffer number
----@return boolean
-function M.in_text(buffer)
-	local filetype = vim.bo[buffer].filetype
-	local language = (filetype == "tex" or filetype == "plaintex") and "latex" or nil
-	local ok, parser = pcall(vim.treesitter.get_parser, buffer, language)
-	if not ok or not parser then
-		return true
+---@class Imselect.SyntaxContext
+---@field language? string Active injected language, or the host language without a usable parser.
+---@field root? TSNode Root of the active syntax tree; nil when parsing is unavailable.
+---@field buffer integer
+---@field row integer Zero-based row.
+---@field col integer Zero-based byte column.
+
+--- Parse once and resolve the language at the insertion point.
+---@param buffer integer
+---@return Imselect.SyntaxContext
+function M.context(buffer)
+	local language = vim.treesitter.language.get_lang(vim.bo[buffer].filetype)
+	-- Neovim does not register these aliases by default; respect explicit user mappings.
+	if language == "tex" or language == "plaintex" then
+		language = "latex"
 	end
 	local cursor = vim.api.nvim_win_get_cursor(0)
 	local row, col = cursor[1] - 1, cursor[2]
-	local parsed = pcall(parser.parse, parser, { row, row + 1 })
-	if not parsed then
-		return true
+	local context = { language = language, buffer = buffer, row = row, col = col }
+	local ok, parser = pcall(vim.treesitter.get_parser, buffer, language)
+	if not ok or not parser or not pcall(parser.parse, parser, { row, row + 1 }) then
+		return context
 	end
 	local range = { row, col, row, col }
 	local language_tree = parser:language_for_range(range)
+	context.language = language_tree:lang()
 	local tree = language_tree:tree_for_range(range)
-	if not tree then
+	context.root = tree and tree:root() or nil
+	return context
+end
+
+--- Classify a parsed context; unavailable parsers preserve mode-only switching.
+---@param buffer integer
+---@param context? Imselect.SyntaxContext
+---@return boolean
+function M.in_text(buffer, context)
+	context = context or M.context(buffer)
+	local root = context.root
+	if not root then
 		return true
 	end
-	local root = tree:root()
-	-- Typing immediately after a LaTeX command name continues that command.
-	if language_tree:lang() == "latex" and col > 0 then
-		local left = root:descendant_for_range(row, col - 1, row, col - 1)
-		if left then
-			local kind = left:type()
-			-- Built-in commands are anonymous tokens; exclude math delimiters like \).
-			if
-				kind == "command_name"
-				or kind == "todo_command_name"
-				or (not left:named() and kind:match("^\\[A-Za-z@]"))
-			then
-				return false
-			end
-		end
+	local row, col, language = context.row, context.col, context.language
+
+	local text
+	if language == "latex" then
+		text = require("imselect.inspector.builtin.latex").in_text(context)
+	else
+		text = in_text(root:named_descendant_for_range(row, col, row, col), language or "")
 	end
-	local node = root:named_descendant_for_range(unpack(range))
-	if in_text(node, language_tree:lang()) then
+	if text then
 		return true
 	end
 	-- Line comments end before the insertion point at EOL, but typing extends them.
 	local line = vim.api.nvim_buf_get_lines(buffer, row, row + 1, false)[1] or ""
 	if col > 0 and col == #line then
-		node = root:named_descendant_for_range(row, col - 1, row, col - 1)
+		local node = root:named_descendant_for_range(row, col - 1, row, col - 1)
 		while node do
 			local kind = node:type()
 			if kind == "comment" or kind == "line_comment" then
