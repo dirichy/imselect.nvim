@@ -42,6 +42,7 @@ complete() -- Query; repeated intent is absorbed.
 complete() -- Set ASCII.
 assert(not outstanding and state == "ascii")
 driver.restore()
+complete() -- Query before restoring.
 complete()
 assert(not outstanding and state == "user-input")
 
@@ -61,7 +62,8 @@ complete()
 assert(not outstanding and state == "ascii")
 driver.restore()
 driver.temp_ascii()
-complete() -- Restore must finish before another query starts.
+complete() -- Restore query.
+complete() -- Restore write must finish before the pending ASCII query starts.
 complete()
 complete()
 assert(not outstanding and state == "ascii")
@@ -76,9 +78,11 @@ driver.temp_ascii()
 complete()
 complete()
 driver.restore()
+complete()
 complete("restore failed")
 assert(state == "ascii")
 driver.restore()
+complete()
 complete()
 assert(not outstanding and state == "manual-input")
 
@@ -101,8 +105,40 @@ driver.temp_ascii()
 driver.restore()
 complete("query failed")
 complete()
+complete()
 assert(not outstanding and state == "new-manual-input")
 assert(vim.deep_equal(messages, { "set failed", "restore failed", "query failed" }))
+
+-- Restoring must not overwrite a manual input choice with a saved ASCII state.
+state = "ascii"
+driver.temp_ascii()
+complete()
+state = "manual-Chinese"
+driver.restore()
+complete()
+assert(not outstanding and state == "manual-Chinese")
+
+-- A newer non-ASCII layout also takes precedence over the old saved layout.
+driver.temp_ascii()
+complete()
+complete()
+state = "manual-Japanese"
+driver.restore()
+complete()
+assert(not outstanding and state == "manual-Japanese")
+
+-- A failed restore query leaves the saved state available for a retry.
+driver.temp_ascii()
+complete()
+complete()
+driver.restore()
+complete("restore query failed")
+assert(not outstanding and state == "ascii")
+driver.restore()
+complete()
+complete()
+assert(not outstanding and state == "manual-Japanese")
+assert(vim.deep_equal(messages, { "set failed", "restore failed", "query failed", "restore query failed" }))
 
 -- Immediate callbacks and false states are valid too.
 local active = true
@@ -125,5 +161,9 @@ active = false
 immediate.temp_ascii()
 immediate.restore()
 assert(active == false)
+immediate.temp_ascii()
+active = true
+immediate.restore()
+assert(active == true, "a saved false state must not overwrite a manual true state")
 vim.notify = notify
 print("restore: OK")

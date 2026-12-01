@@ -129,6 +129,40 @@ local ok, err = pcall(function()
 		return request("nvim_get_current_line") == [[\input{}]]
 	end))
 	wait_state("i", false, "deleting back to an empty filename keeps ASCII as the path becomes ERROR")
+
+	request("nvim_input", "<Esc>")
+	wait_state("n", false, "leave the filename before testing manual command input")
+	request(
+		"nvim_exec_lua",
+		[=[
+		vim.api.nvim_buf_set_lines(0, 0, -1, false, { [[\alp]] })
+		vim.api.nvim_win_set_cursor(0, { 1, 3 })
+		vim.g.imselect_test_input = false
+		-- Exercise the real restoration wrapper rather than the policy-only test driver.
+		require("imselect").driver = require("imselect.util").with_restore({
+			ascii_state = false,
+			get_state = function(done) done(vim.g.imselect_test_input) end,
+			set_state = function(value, done)
+				vim.g.imselect_test_input = value
+				done()
+			end,
+		})
+		require("imselect").update(true)
+	]=],
+		{}
+	)
+	request("nvim_input", "A")
+	wait_state("i", false, "a command name selects ASCII")
+	request("nvim_set_var", "imselect_test_input", true)
+	for _, key in ipairs({ "h", "a", " " }) do
+		local before = request("nvim_get_current_line")
+		request("nvim_input", key)
+		assert(vim.wait(1000, function()
+			return request("nvim_get_current_line") == before .. key
+		end))
+		request("nvim_exec_lua", [[require("imselect").update()]], {})
+		wait_state("i", true, "typing a command and returning to prose preserves manual Chinese input")
+	end
 end)
 vim.fn.jobstop(child)
 assert(ok, err)

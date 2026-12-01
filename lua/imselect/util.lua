@@ -79,17 +79,8 @@ function M.with_restore(driver)
 		end
 		local operation = pending
 		pending, busy = nil, true
-		if operation == "restore" then
-			if saved_state == nil then
-				return finish()
-			end
-			driver.set_state(saved_state, function(err)
-				if not err then
-					saved_state = nil
-				end
-				finish(err)
-			end)
-			return
+		if operation == "restore" and saved_state == nil then
+			return finish()
 		end
 
 		driver.get_state(function(state, err)
@@ -103,6 +94,19 @@ function M.with_restore(driver)
 			-- Reconcile manual changes even if a newer restore makes the ASCII write obsolete.
 			if saved_state == nil or state ~= driver.ascii_state then
 				saved_state = state
+			end
+			if operation == "restore" then
+				if state == saved_state then
+					saved_state = nil
+					return finish()
+				end
+				driver.set_state(saved_state, function(set_err)
+					if not set_err then
+						saved_state = nil
+					end
+					finish(set_err)
+				end)
+				return
 			end
 			if pending == "restore" then
 				return finish()
