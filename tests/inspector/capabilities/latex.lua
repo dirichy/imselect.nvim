@@ -5,6 +5,487 @@ return {
 	parser = "latex",
 	cases = {
 		{
+			id = "latex.normal.unknown-environment-option-inherits-document",
+			name = "unknown environment option inherits document",
+			category = "environments",
+			text = [=[\documentclass{article}
+\begin{document}\begin{custom}[▏label]text\end{custom}\end{document}]=],
+			expected = true,
+		},
+		{
+			id = "latex.normal.nested-environment-option-is-ascii",
+			name = "nested environment option is ascii",
+			category = "environments",
+			text = [=[\documentclass{article}
+\begin{document}\begin{tabular}[▏t]{lr}text\end{tabular}\end{document}]=],
+			expected = false,
+		},
+		{
+			id = "latex.normal.class-after-long-comment-header",
+			name = "class after long comment header",
+			category = "preamble",
+			text = [=[% header
+% header
+% header
+% header
+% header
+% header
+% header
+% header
+% header
+% header
+% header
+% header
+% header
+% header
+% header
+% header
+% header
+% header
+% header
+% header
+% header
+% header
+% header
+% header
+% header
+% header
+% header
+% header
+% header
+% header
+% header
+% header
+\documentclass{article}
+\unknown{▏value}]=],
+			expected = false,
+		},
+		{
+			id = "latex.normal.class-after-block-comment",
+			name = "class after block comment",
+			category = "preamble",
+			text = [=[\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{unicode}{hyperref}
+\iffalse \documentclass{fake} \fi
+\documentclass{article}
+\unknown{▏value}]=],
+			expected = false,
+		},
+		{
+			id = "latex.normal.class-after-leading-commands",
+			name = "class after leading commands",
+			category = "preamble",
+			text = [=[\DocumentMetadata{lang=zh-CN}
+\PassOptionsToPackage{unicode}{hyperref}
+\documentclass{article}
+\unknown{▏value}]=],
+			expected = false,
+		},
+		{
+			id = "latex.normal.class-at-lookup-limit",
+			name = "class at lookup limit",
+			category = "preamble",
+			text = [=[\PassOptionsToPackage{unicode}{hyperref}
+% ignored comment
+\PassOptionsToPackage{unicode}{hyperref}
+% ignored comment
+\PassOptionsToPackage{unicode}{hyperref}
+% ignored comment
+\PassOptionsToPackage{unicode}{hyperref}
+% ignored comment
+\PassOptionsToPackage{unicode}{hyperref}
+% ignored comment
+\PassOptionsToPackage{unicode}{hyperref}
+% ignored comment
+\PassOptionsToPackage{unicode}{hyperref}
+% ignored comment
+\documentclass{article}
+\unknown{▏value}]=],
+			expected = false,
+		},
+		{
+			id = "latex.normal.class-beyond-lookup-limit",
+			name = "class beyond lookup limit",
+			category = "preamble",
+			text = [=[\PassOptionsToPackage{unicode}{hyperref}
+% ignored comment
+\PassOptionsToPackage{unicode}{hyperref}
+% ignored comment
+\PassOptionsToPackage{unicode}{hyperref}
+% ignored comment
+\PassOptionsToPackage{unicode}{hyperref}
+% ignored comment
+\PassOptionsToPackage{unicode}{hyperref}
+% ignored comment
+\PassOptionsToPackage{unicode}{hyperref}
+% ignored comment
+\PassOptionsToPackage{unicode}{hyperref}
+% ignored comment
+\PassOptionsToPackage{unicode}{hyperref}
+% ignored comment
+\documentclass{article}
+\unknown{▏value}]=],
+			expected = true,
+		},
+		{
+			id = "latex.normal.fragment-before-document",
+			name = "fragment before document",
+			category = "preamble",
+			text = [=[\unknown{▏value}
+\begin{document}body\end{document}]=],
+			expected = true,
+		},
+		{
+			id = "latex.normal.class-default-after-document",
+			name = "class default after document",
+			category = "preamble",
+			text = [=[\documentclass{article}
+\begin{document}body\end{document}
+\unknown{▏value}]=],
+			expected = false,
+		},
+		{
+			id = "latex.normal.document-body-inherits-text",
+			name = "document body inherits text",
+			category = "environments",
+			text = [=[\documentclass{article}
+\begin{document}\unknown{▏value}\end{document}]=],
+			expected = true,
+		},
+		{
+			id = "latex.normal.environment-name-is-ascii",
+			name = "environment name is ascii",
+			category = "environments",
+			text = [=[\begin{docu▏ment}body\end{document}]=],
+			expected = false,
+		},
+		{
+			id = "latex.normal.tabular-empty-columns",
+			name = "tabular empty columns",
+			category = "environments",
+			text = [=[\begin{tabular}{▏}body\end{tabular}]=],
+			expected = false,
+		},
+		{
+			id = "latex.normal.tabular-position",
+			name = "tabular position",
+			category = "environments",
+			text = [=[\begin{tabular}[▏t]{lr}body\end{tabular}]=],
+			expected = false,
+		},
+		{
+			id = "latex.normal.tabular-cells-are-text",
+			name = "tabular cells are text",
+			category = "environments",
+			text = [=[\documentclass{article}
+\begin{tabular}{lr}中文▏ & text\\\end{tabular}]=],
+			expected = true,
+		},
+		{
+			id = "latex.normal.tabular-grouped-cell",
+			name = "tabular grouped cell",
+			category = "environments",
+			text = [=[\begin{tabular}{lr}{中文▏} & text\end{tabular}]=],
+			expected = true,
+		},
+		{
+			id = "latex.normal.tabular-nested-math",
+			name = "tabular nested math",
+			category = "environments",
+			text = [=[\begin{tabular}{lr}$x▏$ & text\end{tabular}]=],
+			expected = false,
+		},
+		{
+			id = "latex.normal.tabular-nested-reference",
+			name = "tabular nested reference",
+			category = "environments",
+			text = [=[\begin{tabular}{lr}\ref{ke▏y} & text\end{tabular}]=],
+			expected = false,
+		},
+		{
+			id = "latex.normal.tabularx-width",
+			name = "tabularx width",
+			category = "environments",
+			text = [=[\begin{tabularx}{2▏cm}{Xl}text\end{tabularx}]=],
+			expected = false,
+		},
+		{
+			id = "latex.normal.tabularx-columns",
+			name = "tabularx columns",
+			category = "environments",
+			text = [=[\begin{tabularx}{2cm}{X▏l}text\end{tabularx}]=],
+			expected = false,
+		},
+		{
+			id = "latex.normal.tabularx-body",
+			name = "tabularx body",
+			category = "environments",
+			text = [=[\begin{tabularx}{2cm}{Xl}中文▏\end{tabularx}]=],
+			expected = true,
+		},
+		{
+			id = "latex.normal.unclosed-tabular-columns",
+			name = "unclosed tabular columns",
+			category = "environments",
+			text = [=[\begin{tabular}{l▏r}]=],
+			expected = false,
+		},
+		{
+			id = "latex.normal.unclosed-tabular-body",
+			name = "unclosed tabular body",
+			category = "environments",
+			text = [=[\documentclass{article}
+\begin{tabular}{lr}中文▏]=],
+			expected = true,
+		},
+		{
+			id = "latex.normal.preamble-injected-document",
+			name = "an injected document keeps the preamble ASCII default",
+			category = "preamble",
+			filetype = "markdown",
+			parser = "markdown",
+			language = "latex",
+			text = "```latex\n\\documentclass{article}\n\\unknown{▏value}\n```",
+			expected = false,
+		},
+		{
+			id = "latex.normal.preamble-spaced-document-name",
+			name = "preamble spaced document name",
+			category = "preamble",
+			text = [=[\documentclass{article}
+\unknown{▏value}
+\begin{ document }
+正文
+\end{ document }]=],
+			expected = false,
+		},
+		{
+			id = "latex.normal.preamble-unknown-settings",
+			name = "preamble unknown settings",
+			category = "preamble",
+			text = [=[\documentclass{article}
+\hypersetup{colorlinks=▏true}
+\begin{document}
+正文
+\end{document}]=],
+			expected = false,
+		},
+		{
+			id = "latex.normal.preamble-before-document",
+			name = "preamble before document",
+			category = "preamble",
+			text = [=[\documentclass{article}
+\unknown{▏value}
+\begin{document}
+正文
+\end{document}]=],
+			expected = false,
+		},
+		{
+			id = "latex.normal.preamble-unclosed-document",
+			name = "preamble unclosed document",
+			category = "preamble",
+			text = [=[\documentclass{article}
+\unknown{▏value}
+\begin{document}
+正文]=],
+			expected = false,
+		},
+		{
+			id = "latex.normal.preamble-document-body",
+			name = "preamble document body",
+			category = "preamble",
+			text = [=[\documentclass{article}
+\begin{document}
+▏正文
+\end{document}]=],
+			expected = true,
+		},
+		{
+			id = "latex.normal.preamble-unclosed-body",
+			name = "preamble unclosed body",
+			category = "preamble",
+			text = [=[\documentclass{article}
+\begin{document}
+▏正文]=],
+			expected = true,
+		},
+		{
+			id = "latex.normal.preamble-empty-line",
+			name = "preamble empty line",
+			category = "preamble",
+			text = [=[\documentclass{article}
+▏
+\begin{document}
+\end{document}]=],
+			expected = false,
+		},
+		{
+			id = "latex.normal.preamble-comments",
+			name = "preamble comments",
+			category = "preamble",
+			text = [=[\documentclass{article}
+% ▏注释]=],
+			expected = true,
+		},
+		{
+			id = "latex.normal.preamble-title",
+			name = "preamble title",
+			category = "preamble",
+			text = [=[\documentclass{article}
+\title{▏标题}]=],
+			expected = true,
+		},
+		{
+			id = "latex.normal.preamble-author",
+			name = "preamble author",
+			category = "preamble",
+			text = [=[\documentclass{article}
+\author{▏姓名}]=],
+			expected = true,
+		},
+		{
+			id = "latex.normal.preamble-author-short-name",
+			name = "preamble author short name",
+			category = "preamble",
+			text = [=[\documentclass{article}
+\author[▏短名]{姓名}]=],
+			expected = true,
+		},
+		{
+			id = "latex.normal.preamble-date",
+			name = "preamble date",
+			category = "preamble",
+			text = [=[\documentclass{article}
+\date{▏今天}]=],
+			expected = true,
+		},
+		{
+			id = "latex.normal.preamble-thanks",
+			name = "preamble thanks",
+			category = "preamble",
+			text = [=[\documentclass{article}
+\author{姓名\thanks{▏资助}}]=],
+			expected = true,
+		},
+		{
+			id = "latex.normal.preamble-subtitle",
+			name = "preamble subtitle",
+			category = "preamble",
+			text = [=[\documentclass{beamer}
+\subtitle{▏副标题}]=],
+			expected = true,
+		},
+		{
+			id = "latex.normal.preamble-institute",
+			name = "preamble institute",
+			category = "preamble",
+			text = [=[\documentclass{beamer}
+\institute{▏单位}]=],
+			expected = true,
+		},
+		{
+			id = "latex.normal.preamble-affiliation",
+			name = "preamble affiliation",
+			category = "preamble",
+			text = [=[\documentclass{article}
+\affiliation{▏单位}]=],
+			expected = true,
+		},
+		{
+			id = "latex.normal.preamble-unknown-class-only",
+			name = "preamble unknown class only",
+			category = "preamble",
+			text = [=[\documentclass{article}
+\unknown{▏value}]=],
+			expected = false,
+		},
+		{
+			id = "latex.normal.preamble-commented-document",
+			name = "preamble commented document",
+			category = "preamble",
+			text = [=[% \begin{document}
+▏正文]=],
+			expected = true,
+		},
+		{
+			id = "latex.normal.preamble-title-nested-math",
+			name = "preamble title nested math",
+			category = "preamble",
+			text = [=[\documentclass{article}
+\title{标题 $▏x$}]=],
+			expected = false,
+		},
+		{
+			id = "latex.normal.preamble-author-nested-reference",
+			name = "preamble author nested reference",
+			category = "preamble",
+			text = [=[\documentclass{article}
+\author{\ref{▏key}}]=],
+			expected = false,
+		},
+		{
+			id = "latex.normal.preamble-command-name",
+			name = "preamble command name",
+			category = "preamble",
+			text = [=[\documentclass{article}
+\author▏{姓名}]=],
+			expected = false,
+		},
+		{
+			id = "latex.normal.preamble-hypersetup-title",
+			name = "preamble hypersetup title",
+			category = "preamble",
+			text = [=[\documentclass{article}
+\hypersetup{pdftitle={▏标题}}]=],
+			expected = true,
+		},
+		{
+			id = "latex.normal.preamble-hypersetup-author",
+			name = "preamble hypersetup author",
+			category = "preamble",
+			text = [=[\documentclass{article}
+\hypersetup{pdfauthor=▏姓名}]=],
+			expected = true,
+		},
+		{
+			id = "latex.normal.preamble-hypersetup-key",
+			name = "preamble hypersetup key",
+			category = "preamble",
+			text = [=[\documentclass{article}
+\hypersetup{▏pdftitle={标题}}]=],
+			expected = false,
+		},
+		{
+			id = "latex.normal.preamble-hypersetup-comma",
+			name = "preamble hypersetup comma",
+			category = "preamble",
+			text = [=[\documentclass{article}
+\hypersetup{pdftitle={甲,乙}, colorlinks=▏true}]=],
+			expected = false,
+		},
+		{
+			id = "latex.normal.preamble-hypersetup-nested-command",
+			name = "preamble hypersetup nested command",
+			category = "preamble",
+			text = [=[\documentclass{article}
+\hypersetup{pdftitle={\textbf{▏标题}}}]=],
+			expected = true,
+		},
+		{
+			id = "latex.normal.preamble-hypersetup-nested-math",
+			name = "preamble hypersetup nested math",
+			category = "preamble",
+			text = [=[\documentclass{article}
+\hypersetup{pdftitle={$▏x$}}]=],
+			expected = false,
+		},
+		{
 			id = "latex.normal.latex-prose-is-text",
 			name = "LaTeX prose is text",
 			category = "prose and boundaries",

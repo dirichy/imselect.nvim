@@ -88,6 +88,20 @@ generic built-in global inspector; language registrations remain unchanged.
 Unregistering a language does not reset that module's options, but global does not
 select its classifier again.
 
+The file's outer context defaults to ASCII if a parsed `\documentclass` appears
+among the first eight non-comment named root children. Line and block comments
+are skipped without consuming this allowance. Otherwise it defaults to prose.
+Files with eight preceding non-comment nodes are deliberately treated as fragments.
+Comments still have to be visited, so long comment headers add traversal cost.
+No document-boundary scan or classification cache is needed.
+This is a fallback: comments and known text
+arguments still restore input, including `\title`, `\author` (also short names),
+`\date`, `\thanks`, `\subtitle`, `\institute`, `\affiliation`, `\dedication`,
+`\subject`, and `\publishers`. Existing nested math, reference and command-name
+rules continue to apply. In `\hypersetup`, only `pdftitle`, `pdfauthor`,
+`pdfsubject` and `pdfkeywords` values restore input; keys and other settings use
+ASCII in a preamble.
+
 Only alphabetic command names continue at the insertion point. Single-character
 control symbols such as `\%`, `\}` and `\\` end immediately; a trailing `*` also
 ends the alphabetic name. The following insertion point uses its surrounding context.
@@ -114,6 +128,14 @@ signatures. Parsed optional arguments do not shift required-argument positions.
 Forms split into unrelated sibling nodes, such as some bracketed command variants,
 are not reconstructed.
 
+A separate environment table describes body roles. `document` bodies use text,
+overriding the file default. Nested math, references, commands and comments keep
+their more specific rules. Unknown environments inherit the surrounding context.
+Unclosed environments are recognized when the parser retains their begin node;
+arbitrary malformed structure is not reconstructed. Environment arguments such as
+`tabular` column specs and `tabularx` widths remain unsupported: the parser places
+these outside `begin`, and the inspector does not reconstruct their association.
+
 Keys and unrecognized key-value option values use ASCII, including braced dimensions
 and booleans. Only these known prose values restore input, with or without braces:
 
@@ -133,8 +155,9 @@ structure, without scanning entire lines or treating every error as prose or cod
 Comments, code environments and escaped command text retain their normal policy.
 Other incomplete syntax still follows the parser's current tree.
 
-`\hypersetup{...}` is parsed as an ordinary command argument, not key/value nodes;
-it retains the ordinary argument policy rather than applying the table above.
+`\hypersetup{...}` is parsed as an ordinary command argument, not key/value nodes.
+The inspector scans its argument prefix to identify the current top-level key/value.
+The four metadata keys above allow text; other keys and values use ASCII.
 
 ### Custom drivers
 
@@ -290,6 +313,16 @@ Setup 更新 LaTeX 模块的共享配置，直接调用 `in_text` 和 LaTeX 注�
 移除 global 覆盖则恢复内置通用 global inspector，language 注册保持不变。
 移除 language 不重置模块选项，但 global 不会重新选择该语言的分类函数。
 
+文件外层默认值由 `\documentclass` 决定：检查前 8 个非注释具名根节点，行注释和块注释
+不占名额；找到时默认 ASCII，否则默认文字。class 前已有 8 个非注释节点时会按片段处理，
+这是有意保留的限制。跳过注释仍需遍历，长注释头仍会增加查找成本。
+不再单独扫描 document 边界，也不维护分类缓存。
+这是外层回退规则：注释和已知文字参数继续恢复输入法，包括 `\title`、`\author`（含短名）、
+`\date`、`\thanks`、`\subtitle`、`\institute`、`\affiliation`、`\dedication`、
+`\subject` 和 `\publishers`。其中嵌套的数学、引用键和命令名继续按已有规则使用 ASCII。
+`\hypersetup` 的 `pdftitle`、`pdfauthor`、`pdfsubject`、`pdfkeywords` 值恢复输入法，
+键名与其他设置在导言区使用 ASCII。
+
 只有字母命令名在插入点处可继续输入。`\%`、`\}`、`\\` 等单字符控制符号结束后，
 立即按外层语境判断；尾随 `*` 同样结束字母命令名。单个反斜杠仍表示开始输入 ASCII 命令。
 Parser 也将 `@` 视为命令名的一部分。
@@ -310,6 +343,12 @@ Parser 也将 `@` 视为命令名的一部分。
 
 只对作为命令子节点的参数应用签名；已解析的可选参数不改变必选参数序号。
 部分带方括号形式被 parser 拆为无关的相邻节点，暂不重建其关联。
+环境由独立表描述正文用途，`document` 正文使用 text，覆盖文件外层默认值。
+内部公式、引用、命令和注释仍优先使用自身规则；未知环境继承外层语境。
+未闭合环境在 parser 保留 begin 节点时也能识别，不重建任意错误结构。
+`tabular` 列格式、`tabularx` 宽度等环境参数暂不支持：parser 将它们放在 begin 外，
+inspector 目前不重建参数归属。
+
 键名和未知键值选项的值默认使用 ASCII，包括花括号包住的尺寸和布尔值。
 只有以下明确的正文值恢复输入法，是否使用花括号不影响分类：
 
@@ -326,7 +365,8 @@ Parser 也将 `@` 视为命令名的一部分。
 不扫描整行，也不将所有错误统一视为正文或代码。注释、代码环境和转义命令文字仍沿用原有策略。
 其他未完成语法按 parser 当前的树判断。
 
-`\hypersetup{...}` 被解析成普通命令参数，没有键值节点，因此保持普通参数策略，不应用上表规则。
+`\hypersetup{...}` 被解析成普通命令参数，没有键值节点。Inspector 扫描参数到光标处的内容，
+识别当前顶层键值；上表中的四个元数据键允许文字输入，其他键及其值使用 ASCII。
 
 ### 自定义驱动
 

@@ -13,6 +13,11 @@ local image_text = { alt = true, actualtext = true }
 local command_args
 local max_args = 0
 
+---@type table<string, { body: "ascii"|"text" }>
+local environments = {
+	document = { body = "text" },
+}
+
 local function empty_group(node)
 	return node:child_count() == 2 and node:child(0):type() == "{" and node:child(1):type() == "}"
 end
@@ -135,6 +140,32 @@ local function prose_value(pair, buffer)
 	return false
 end
 
+--- Find the current value's key in a braced key-value argument prefix.
+---@param prefix string Argument text from its opening brace to the cursor.
+---@return string?
+local function value_key(prefix)
+	local depth, segment, index = 0, 2, 2
+	local equals
+	while index <= #prefix do
+		local char = prefix:sub(index, index)
+		if char == "\\" then
+			index = index + 1
+		elseif char == "%" then
+			index = prefix:find("\n", index, true) or #prefix
+		elseif char == "{" then
+			depth = depth + 1
+		elseif char == "}" then
+			depth = depth - 1
+		elseif depth == 0 and char == "," then
+			segment, equals = index + 1, nil
+		elseif depth == 0 and char == "=" and not equals then
+			equals = index
+		end
+		index = index + 1
+	end
+	return equals and vim.trim(prefix:sub(segment, equals - 1)) or nil
+end
+
 ---@param left? TSNode
 ---@param line string
 ---@param col integer
@@ -167,6 +198,17 @@ local function argument_role(node, context, left)
 	end
 	if not kind:find("^curly_group") and not kind:find("^brack_group") then
 		return
+	end
+	local parent = node:parent()
+	local command = parent and parent:field("command")[1]
+	-- The grammar does not provide key_value_pair nodes for hypersetup.
+	if command and vim.treesitter.get_node_text(command, context.buffer) == "\\hypersetup" then
+		local start_row, start_col = node:start()
+		local prefix = table.concat(
+			vim.api.nvim_buf_get_text(context.buffer, start_row, start_col, context.row, context.col, {}),
+			"\n"
+		)
+		return metadata[value_key(prefix)] and "text" or "ascii"
 	end
 	return command_argument_role(node, context.buffer)
 end
@@ -233,6 +275,42 @@ local function option_text(node, context, left)
 	end
 end
 
+---@param node TSNode
+---@param buffer integer
+---@return boolean?
+local function environment_text(node, buffer)
+	-- An unclosed environment retains its begin node inside ERROR.
+	local begin = node:field("begin")[1] or node:type() == "ERROR" and node:named_child(0)
+	local name = begin and begin:type() == "begin" and begin:field("name")[1]
+	if name then
+		local text = vim.treesitter.get_node_text(name, buffer)
+		local env = environments[vim.trim(text:sub(2, -2))]
+		if env then
+			return env.body == "text"
+		end
+	end
+end
+
+---@param root TSNode
+---@return boolean
+local function file_text(root)
+	-- Inspect up to eight non-comment root nodes; fragments stay prose.
+	local checked = 0
+	for index = 0, root:named_child_count() - 1 do
+		local kind = root:named_child(index):type()
+		if kind == "class_include" then
+			return false
+		end
+		if kind ~= "line_comment" and kind ~= "block_comment" and kind ~= "comment" then
+			checked = checked + 1
+			if checked == 8 then
+				break
+			end
+		end
+	end
+	return true
+end
+
 ---@param context Imselect.SyntaxContext
 ---@return boolean
 local function in_text(context)
@@ -258,6 +336,7 @@ local function in_text(context)
 			ancestor = ancestor:parent()
 		end
 	end
+	local child
 	while node do
 		local kind, parent = node:type(), node:parent()
 		local role = argument_role(node, context, left)
@@ -270,8 +349,12 @@ local function in_text(context)
 				return true
 			end
 			local text = option_text(node, context, left)
-			if text == nil and kind == "source_file" then
-				return true
+			if text == nil then
+				if (kind == "generic_environment" or kind == "ERROR") and (not child or child:type() ~= "begin") then
+					text = environment_text(node, buffer)
+				elseif kind == "source_file" then
+					return file_text(root)
+				end
 			end
 			if text ~= nil then
 				return text
@@ -281,7 +364,7 @@ local function in_text(context)
 				return rule == "text"
 			end
 		end
-		node = parent
+		child, node = node, parent
 	end
 	return false
 end
@@ -314,6 +397,8 @@ function M.setup(opts)
 		displayed_equation = "ascii",
 		math_environment = "ascii",
 		text_mode = "text",
+		title_declaration = "text",
+		author_declaration = "text",
 		comment_environment = "text",
 		listing_environment = "ascii",
 		minted_environment = "ascii",
@@ -360,6 +445,16 @@ function M.setup(opts)
 		["\\usepackage"] = ascii_arg,
 		["\\RequirePackage"] = ascii_arg,
 		["\\href"] = { "ascii", "text" },
+		["\\title"] = text_arg,
+		["\\author"] = text_arg,
+		["\\date"] = text_arg,
+		["\\thanks"] = text_arg,
+		["\\subtitle"] = text_arg,
+		["\\institute"] = text_arg,
+		["\\affiliation"] = text_arg,
+		["\\dedication"] = text_arg,
+		["\\subject"] = text_arg,
+		["\\publishers"] = text_arg,
 		["\\url"] = ascii_arg,
 		["\\import"] = import_args,
 		["\\subimport"] = import_args,
