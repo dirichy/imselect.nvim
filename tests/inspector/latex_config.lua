@@ -14,7 +14,7 @@ local function check(lines, row, needle, expected, message)
 end
 -- Exercise the public configuration without selecting a native input-method driver.
 local imselect = require("imselect")
-local syntax = require("imselect.syntax")
+local util = require("imselect.inspector.util")
 local builtin = require("imselect.inspector.builtin.latex")
 local in_text = builtin.in_text
 local options = {
@@ -58,7 +58,7 @@ check(
 check({ [[\input{章节.tex}]] }, 1, "章节", true, "filename_ascii=false restores input for filenames")
 assert(builtin.in_text(vim.api.nvim_get_current_buf()), "direct language calls share the configured options")
 assert(
-	builtin.in_text(vim.api.nvim_get_current_buf(), syntax.context(vim.api.nvim_get_current_buf())),
+	builtin.in_text(vim.api.nvim_get_current_buf(), util.context(vim.api.nvim_get_current_buf())),
 	"direct language calls share the configured options"
 )
 imselect.set_inspector(function()
@@ -87,7 +87,7 @@ vim.api.nvim_set_current_buf(markdown)
 vim.bo.filetype = "markdown"
 vim.api.nvim_buf_set_lines(markdown, 0, -1, false, { "```latex", [[\input{章节.tex}]], "```" })
 vim.api.nvim_win_set_cursor(0, { 2, 7 })
-assert(require("imselect.syntax").context(markdown).language == "latex", "require a real injected LaTeX tree")
+assert(require("imselect.inspector.util").context(markdown).language == "latex", "require a real injected LaTeX tree")
 assert(require("imselect").inspect(), "LaTeX settings apply inside Markdown injections")
 vim.api.nvim_buf_set_lines(markdown, 1, 2, false, { [[\input{}]] })
 vim.api.nvim_win_set_cursor(0, { 2, 7 })

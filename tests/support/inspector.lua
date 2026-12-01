@@ -76,7 +76,7 @@ function M.run(suite, inspect, label)
 	assert(type(inspect) == "function", "provide an inspector function")
 	assert(#suite.cases > 0, "provide at least one inspector scenario")
 	index(suite)
-	local syntax = require("imselect.syntax")
+	local util = require("imselect.inspector.util")
 	local original = vim.api.nvim_get_current_buf()
 	local virtualedit = vim.o.virtualedit
 	vim.opt.virtualedit = "onemore"
@@ -102,7 +102,7 @@ function M.run(suite, inspect, label)
 		vim.api.nvim_win_set_cursor(0, assert(cursor))
 		-- Missing prerequisites are harness errors, never successful fallback-to-text cases.
 		assert(vim.treesitter.get_parser(buffer, case.parser or suite.parser))
-		local context = syntax.context(buffer)
+		local context = util.context(buffer)
 		assert(context.root, "no parsed tree: " .. case.name)
 		assert(not case.language or context.language == case.language, "wrong injected language: " .. case.name)
 		local ok, actual = pcall(inspect, buffer, context)

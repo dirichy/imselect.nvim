@@ -5,7 +5,7 @@ local M = {}
 ---@field buffer? boolean|integer True/0 selects the current buffer; mutually exclusive with language.
 ---@field language? string|string[] Exact languages; nil selects global scope.
 
-local default_global = require("imselect.syntax").in_text
+local default_global = require("imselect.inspector.builtin.global").in_text
 ---@type Imselect.Inspector
 local global = default_global
 ---@type table<string, Imselect.Inspector>
@@ -90,8 +90,8 @@ function M.inspect(buffer, context)
 	if fn then
 		return fn(buffer)
 	end
-	local syntax = require("imselect.syntax")
-	context = context or syntax.context(buffer)
+	local util = require("imselect.inspector.util")
+	context = context or util.context(buffer)
 	fn = context.language and languages[context.language] or nil
 	fn = fn or global
 	return fn(buffer, context)

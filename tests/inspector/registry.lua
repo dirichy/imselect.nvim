@@ -45,7 +45,10 @@ expect("language", false)
 imselect.set_inspector(nil, { language = { "lua", "text" } })
 expect("replacement", false)
 imselect.set_inspector(nil)
-assert(imselect.inspect() == require("imselect.syntax").in_text(first), "removing global restores syntax detection")
+assert(
+	imselect.inspect() == require("imselect.inspector.builtin.global").in_text(first),
+	"removing global restores syntax detection"
+)
 
 -- Reject an invalid scope without partially changing valid registrations.
 imselect.set_inspector(inspector("language", false), { language = "text" })
@@ -92,7 +95,7 @@ assert(weak[1] == nil, "wipeout releases the inspector and its captured state")
 expect("language", false)
 
 -- The active injected language, rather than the buffer filetype, selects the scope.
-local syntax = require("imselect.syntax")
+local util = require("imselect.inspector.util")
 vim.bo[first].filetype = "markdown"
 vim.api.nvim_buf_set_lines(first, 0, -1, false, { "Host prose", "```lua", "local x = 1", "```" })
 local context_seen
@@ -105,7 +108,7 @@ imselect.set_inspector(function()
 	return false
 end, { language = { "markdown", "markdown_inline" } })
 vim.api.nvim_win_set_cursor(0, { 3, 6 })
-assert(syntax.context(first).language == "lua", "require a real injected Lua tree")
+assert(util.context(first).language == "lua", "require a real injected Lua tree")
 assert(imselect.inspect(), "injected Lua overrides the host Markdown inspector")
 assert(context_seen and context_seen.root and context_seen.language == "lua")
 vim.api.nvim_win_set_cursor(0, { 1, 4 })

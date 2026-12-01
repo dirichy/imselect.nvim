@@ -5,6 +5,20 @@ return {
 	parser = "markdown",
 	cases = {
 		{
+			id = "markdown.normal.before-inline-code-opener",
+			name = "before inline code opener",
+			category = "prose and boundaries",
+			text = [==[text ▏`aa`]==],
+			expected = true,
+		},
+		{
+			id = "markdown.normal.before-inline-code-closer",
+			name = "before inline code closer",
+			category = "prose and boundaries",
+			text = [==[text `aa▏`]==],
+			expected = false,
+		},
+		{
 			id = "markdown.normal.markdown-prose-is-text",
 			name = "Markdown prose is text",
 			category = "prose and boundaries",

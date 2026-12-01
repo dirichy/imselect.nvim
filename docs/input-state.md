@@ -113,7 +113,8 @@ use ASCII. Injected languages use their own classification rules. Incomplete syn
 follows the parser's current tree. Unavailable parsers or parse failures fall back
 to mode-aware switching.
 
-通用解析和注入树选择见 [syntax.lua](../lua/imselect/syntax.lua)，LaTeX 规则和参数分类见
+通用解析、注入树选择和边界遍历见 [inspector/util.lua](../lua/imselect/inspector/util.lua)，
+默认 global 策略见 [inspector/builtin/global.lua](../lua/imselect/inspector/builtin/global.lua)，LaTeX 规则和参数分类见
 [inspector/builtin/latex.lua](../lua/imselect/inspector/builtin/latex.lua)。公共入口每次只解析一次，语言 inspector
 复用已取得的上下文。内置通用语法判断是 global 的初始值；LaTeX 是默认 language 条目。
 外层 `setup` 复制 language 配置，将 opts 表替换成对应内置模块 `setup(opts)` 返回的 inspector，
@@ -121,8 +122,9 @@ to mode-aware switching.
 模块加载时不自行初始化，内层 `setup` 根据选项构建共享规则，`in_text` 直接查表。
 移除 language 条目后使用 global，不会通过 global 重新加载或选择语言 inspector。
 
-See [syntax.lua](../lua/imselect/syntax.lua) for shared parsing, injection selection
-and generic global classification, and [inspector/builtin/latex.lua](../lua/imselect/inspector/builtin/latex.lua)
+See [inspector/util.lua](../lua/imselect/inspector/util.lua) for shared parsing, injection
+selection and boundary traversal, [inspector/builtin/global.lua](../lua/imselect/inspector/builtin/global.lua)
+for the default global inspector, and [inspector/builtin/latex.lua](../lua/imselect/inspector/builtin/latex.lua)
 for LaTeX rules. Built-in generic classification is the initial global inspector;
 LaTeX is a default language entry. The outer `setup` copies language configuration,
 replaces options tables with the inspector returned by each built-in module's
@@ -131,6 +133,32 @@ built-in. Default language configuration includes `latex = {}`. Module loading d
 not initialize rules; the inner `setup` builds shared rules for `in_text` to read.
 Removing a language entry selects global, which never reloads or dispatches to a
 language inspector.
+
+插入点位于字符之间。`util.node_boundaries` 描述节点区间：`true` 为双闭 `[start, end]`，
+`false` 为双开 `(start, end)`，未指定为左闭右开 `[start, end)`。从插入点左右两侧分别向上遍历，
+左侧显式右闭优先于右侧默认左闭；到达共同祖先后只遍历一次。每个节点按自己的边界决定是否参与分类，
+根节点提供文件外层语境。字符串和行内代码等成对结构使用双开边界，内容节点可单独延续。
+LaTeX 宏左端开放，字母命令名右端可延续，控制符号和星号结束命令名；同名行／块注释根据实际结构判断边界。
+
+Insertion points lie between characters. `util.node_boundaries` describes node
+intervals: `true` means `[start, end]`, `false` means `(start, end)`, and an absent
+entry means `[start, end)`. Traversal walks both sides upward, preferring an
+explicitly closed right edge on the left over the default closed left edge on the
+right. Shared ancestors are visited once. Each node's boundaries determine whether
+its classifier applies; the root supplies ambient file context. Paired strings and
+inline code use open outer boundaries while content nodes can extend independently.
+LaTeX macros have open left edges; control words can extend on the right, whereas
+control symbols and trailing stars end the name. Parsers that share a comment type
+between line and block comments require a structural boundary decision.
+
+global 和 LaTeX 策略各自提供独立的 inspector 函数，仅共用 util 的解析与双侧遍历工具。
+注册表按 buffer、language、global 的优先级选择一个函数，不经过其他策略转发。
+LaTeX 的参数、环境、错误恢复与特殊边界留在其模块内。
+
+The global and LaTeX inspectors are independent functions sharing only util parsing
+and two-sided traversal tools. The registry selects one function by buffer, language,
+then global priority; inspectors do not delegate classification to each other. LaTeX
+argument, environment, error-recovery and special boundary rules stay in its module.
 
 LaTeX 的 `node_rules` 将节点类型映射为 `text`、`ascii` 或 `inherit`；用户选项按节点名覆盖，
 `inherit` 表示取消该节点的基础分类并继续向上查找。`command_args` 用户选项按命令替换完整签名，

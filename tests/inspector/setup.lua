@@ -31,7 +31,7 @@ local ok, err = pcall(function()
 	vim.opt.virtualedit = "onemore"
 	vim.api.nvim_buf_set_lines(first, 0, -1, false, { [[\input{}]] })
 	vim.api.nvim_win_set_cursor(0, { 1, 7 })
-	assert(require("imselect.syntax").context(first).root, "require a real LaTeX parser")
+	assert(require("imselect.inspector.util").context(first).root, "require a real LaTeX parser")
 	assert(replacement.inspect(), "the custom language inspector handles LaTeX")
 	replacement.set_inspector(nil, { language = "latex" })
 	assert(not replacement.inspect(), "removing the language entry selects global")

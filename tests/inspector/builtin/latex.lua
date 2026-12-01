@@ -1,6 +1,16 @@
 -- Promised behavior: IDs from the complete capability corpus.
 ---@type string[]
 return {
+	"latex.normal.before-inline-formula",
+	"latex.normal.before-display-formula",
+	"latex.normal.before-math-environment",
+	"latex.normal.before-command-in-prose",
+	"latex.normal.before-text-command-in-math",
+	"latex.normal.before-citation-in-prose",
+	"latex.normal.before-document-end",
+	"latex.normal.after-end-command-name",
+	"latex.normal.after-begin-command-name",
+	"latex.normal.closed-command-edge-precedes-prose",
 	"latex.normal.unknown-environment-option-inherits-document",
 	"latex.normal.class-after-long-comment-header",
 	"latex.normal.class-after-block-comment",

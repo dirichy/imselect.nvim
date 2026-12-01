@@ -1,6 +1,15 @@
 -- Promised behavior: IDs from the complete capability corpus.
 ---@type string[]
 return {
+	"lua.normal.before-double-quoted-string",
+	"lua.normal.before-single-quoted-string",
+	"lua.normal.before-empty-string",
+	"lua.normal.before-closing-string-quote",
+	"lua.normal.before-long-string",
+	"lua.normal.before-long-string-closer",
+	"lua.normal.before-block-comment",
+	"lua.normal.before-block-comment-closer",
+	"lua.normal.after-empty-block-comment",
 	"lua.normal.identifiers-are-code",
 	"lua.normal.string-content-is-text",
 	"lua.normal.empty-string-insertion-is-text",

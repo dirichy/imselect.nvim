@@ -1,5 +1,5 @@
 local M = {}
-local syntax = require("imselect.syntax")
+local util = require("imselect.inspector.util")
 
 ---@alias Imselect.LatexRole "ascii"|"text"|"inherit"
 
@@ -166,25 +166,39 @@ local function value_key(prefix)
 	return equals and vim.trim(prefix:sub(segment, equals - 1)) or nil
 end
 
----@param left? TSNode
----@param line string
----@param col integer
----@return boolean
-local function typing_command(left, line, col)
-	if not left then
+local node_boundaries = {
+	inline_formula = false,
+	displayed_equation = false,
+	math_environment = false,
+	begin = false,
+	["end"] = false,
+}
+
+---@param node TSNode
+---@param context Imselect.SyntaxContext
+---@param at_start boolean
+---@return boolean?
+local function node_boundary(node, context, at_start)
+	local kind = node:type()
+	if node_boundaries[kind] ~= nil then
+		return node_boundaries[kind]
+	end
+	if at_start and node:field("command")[1] then
 		return false
 	end
-	local previous_char = line:sub(col, col)
-	-- A control word extends only after a letter, including the parser's @ names.
-	if previous_char:find("[A-Za-z@]") then
-		local kind = left:type()
-		return kind == "command_name" or kind == "todo_command_name" or not left:named() and kind:sub(1, 1) == "\\"
-	elseif previous_char == "\\" and left:type() == "command_name" then
-		local _, start_col = left:start()
-		-- A lone backslash starts a command; \\ is a complete control symbol.
-		return col == start_col + 1
+	local name
+	if kind == "command_name" or kind == "todo_command_name" then
+		name = vim.treesitter.get_node_text(node, context.buffer)
+	elseif not node:named() and kind:sub(1, 1) == "\\" then
+		name = kind
 	end
-	return false
+	if name and at_start then
+		return false
+	end
+	-- Only control words and a lone backslash can continue at their right edge.
+	if name and (name:find("[A-Za-z@]$") or name == "\\") then
+		return true
+	end
 end
 
 ---@param node TSNode
@@ -311,74 +325,59 @@ local function file_text(root)
 	return true
 end
 
+---@param node TSNode
+---@param child TSNode?
 ---@param context Imselect.SyntaxContext
----@return boolean
-local function in_text(context)
-	local root = assert(context.root)
-	local buffer, row, col = context.buffer, context.row, context.col
-	local left = col > 0 and root:descendant_for_range(row, col - 1, row, col - 1) or nil
-	local line = vim.api.nvim_buf_get_lines(buffer, row, row + 1, false)[1] or ""
-	if typing_command(left, line, col) then
+---@param left TSNode?
+---@return boolean?
+local function node_text(node, child, context, left)
+	local kind, parent = node:type(), node:parent()
+	if not node:named() and kind:find("^\\[A-Za-z@]") then
 		return false
 	end
-	local node = root:named_descendant_for_range(row, col, row, col)
-	if left and syntax.extendable_nodes[left:type()] then
-		node = left
+	local role = argument_role(node, context, left)
+	if role and role ~= "inherit" then
+		return role == "text"
 	end
-	-- At EOL, an unfinished argument can end just before the insertion point.
-	if node == root then
-		local ancestor = left
-		while ancestor do
-			if ancestor:type() == "ERROR" then
-				node = ancestor
-				break
-			end
-			ancestor = ancestor:parent()
+	if role ~= "inherit" then
+		-- Citation notes remain prose even inside math.
+		if kind == "brack_group" and parent and parent:type() == "citation" then
+			return true
 		end
-	end
-	local child
-	while node do
-		local kind, parent = node:type(), node:parent()
-		local role = argument_role(node, context, left)
-		if role and role ~= "inherit" then
-			return role == "text"
-		end
-		if role ~= "inherit" then
-			-- Citation notes remain prose even inside math.
-			if kind == "brack_group" and parent and parent:type() == "citation" then
-				return true
-			end
-			local text = option_text(node, context, left)
-			if text == nil then
-				if (kind == "generic_environment" or kind == "ERROR") and (not child or child:type() ~= "begin") then
-					text = environment_text(node, buffer)
-				elseif kind == "source_file" then
-					return file_text(root)
-				end
-			end
-			if text ~= nil then
-				return text
-			end
-			local rule = node_rules[kind]
-			if rule and rule ~= "inherit" then
-				return rule == "text"
+		local text = option_text(node, context, left)
+		if text == nil then
+			if (kind == "generic_environment" or kind == "ERROR") and (not child or child:type() ~= "begin") then
+				text = environment_text(node, context.buffer)
+			elseif kind == "source_file" then
+				return file_text(node)
 			end
 		end
-		child, node = node, parent
+		if text ~= nil then
+			return text
+		end
+		local rule = node_rules[kind]
+		if rule and rule ~= "inherit" then
+			return rule == "text"
+		end
 	end
-	return false
 end
 
 ---@param buffer integer
 ---@param context? Imselect.SyntaxContext
 ---@return boolean
 function M.in_text(buffer, context)
-	context = context or syntax.context(buffer)
-	local root = context.root
-	if not root then
+	context = context or util.context(buffer)
+	if not context.root then
 		return true
 	end
-	return in_text(context)
+	local left = util.left_node(context)
+	for node, child in util.nodes_at_cursor(context, left, node_boundary) do
+		local text = node_text(node, child, context, left)
+		if text ~= nil then
+			return text
+		end
+	end
+	return false
 end
 
 ---@class Imselect.LatexOptions

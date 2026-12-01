@@ -137,7 +137,8 @@ rules continue to apply. In `\hypersetup`, only `pdftitle`, `pdfauthor`,
 `pdfsubject` and `pdfkeywords` values restore input; keys and other settings use
 ASCII in a preamble.
 
-Only alphabetic command names continue at the insertion point. Single-character
+At a macro's start, the insertion point belongs to its surrounding context.
+Only alphabetic command names continue at the insertion point on the right. Single-character
 control symbols such as `\%`, `\}` and `\\` end immediately; a trailing `*` also
 ends the alphabetic name. The following insertion point uses its surrounding context.
 A lone backslash still starts an ASCII command. The parser also treats `@` as part
@@ -389,7 +390,8 @@ require("imselect").setup({
 `\hypersetup` 的 `pdftitle`、`pdfauthor`、`pdfsubject`、`pdfkeywords` 值恢复输入法，
 键名与其他设置在导言区使用 ASCII。
 
-只有字母命令名在插入点处可继续输入。`\%`、`\}`、`\\` 等单字符控制符号结束后，
+宏的左端开放：光标位于宏起点时，按外层语境判断。
+只有字母命令名在右端插入点处可继续输入。`\%`、`\}`、`\\` 等单字符控制符号结束后，
 立即按外层语境判断；尾随 `*` 同样结束字母命令名。单个反斜杠仍表示开始输入 ASCII 命令。
 Parser 也将 `@` 视为命令名的一部分。
 

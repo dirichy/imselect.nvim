@@ -38,7 +38,7 @@ Each retained file has a distinct reason / 每个文件保留的理由：
 | --- | --- |
 | `modes.lua` | Insert, completion, search and Ex commands use the right policy / 插入、补全、搜索和 Ex 命令的策略不同 |
 | `inspector/switch.lua` | Moving/editing across text and code, including manual IME choices / 跨语法边界移动或编辑，以及手动选择输入法 |
-| `inspector/syntax.lua` | Missing-parser fallback and reparsing edits in place / 无 parser 回退与同位置修改后的重解析 |
+| `inspector/util.lua` | Boundary traversal, missing-parser handling and reparsing edits / 边界遍历、无 parser 处理与修改后重解析 |
 | `inspector/run.lua` | Shared language contracts and capability reporting / 运行共用语言场景集，严格回归或能力报告 |
 | `inspector/latex_config.lua` | LaTeX options, removal, aliases and injections / LaTeX 配置、移除覆盖、别名和注入 |
 | `buffer_switch.lua` | Switching buffers/filetypes updates input and preserves buffer overrides / 切换 buffer 或 filetype 更新输入法，保留 buffer 覆盖 |
@@ -77,7 +77,7 @@ tests/inspector/
   capabilities/{latex,lua,markdown}.lua  # Complete scenario corpus / 全部能力场景
   run.lua                              # CLI for either mode / 两种模式的入口
   latex_config.lua, registry.lua, setup.lua    # Configuration and registration / 配置与注册
-  switch.lua, syntax.lua               # Input transitions and reparsing / 按键切换与重解析
+  switch.lua, util.lua               # Input transitions and reparsing / 按键切换与重解析
 tests/support/inspector.lua             # Shared runner accepting an inspector function
 ```
 
