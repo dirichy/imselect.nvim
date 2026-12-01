@@ -175,7 +175,7 @@ function _G.imselect_demo_snapshot()
 		number = vim.wo.number,
 		lines = vim.api.nvim_buf_get_lines(0, 0, -1, false),
 		cursor = vim.api.nvim_win_get_cursor(0),
-		in_text = require("imselect.syntax").in_text(vim.api.nvim_get_current_buf()),
+		in_text = require("imselect").inspect(),
 		parser = parser:lang(),
 		events = events,
 		error = vim.v.errmsg,
