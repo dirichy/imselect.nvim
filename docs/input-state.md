@@ -132,6 +132,15 @@ not initialize rules; the inner `setup` builds shared rules for `in_text` to rea
 Removing a language entry selects global, which never reloads or dispatches to a
 language inspector.
 
+LaTeX 的 `node_rules` 将节点类型映射为 `text`、`ascii` 或 `inherit`；用户选项按节点名覆盖，
+`inherit` 表示取消该节点的基础分类并继续向上查找。`command_args` 用户选项按命令替换完整签名，
+两张表在 setup 时合并，不在每次判断时读取用户配置。
+
+LaTeX `node_rules` maps node types to `text`, `ascii` or `inherit`. User entries
+replace rules by node name; `inherit` removes the base classification at that node.
+User `command_args` entries replace complete signatures by command. Setup merges
+both maps so classification does not read user configuration on each call.
+
 LaTeX 的命令参数签名集中在 `command_args`：`[0]` 表示已解析的可选参数，`[1..n]`
 表示必选参数。文件参数在 setup 时根据文件名配置转换为 `ascii` 或 `text`；运行时只保留
 `ascii` 固定 ASCII、`text` 恢复输入法，以及

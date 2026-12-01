@@ -17,10 +17,32 @@ local imselect = require("imselect")
 local syntax = require("imselect.syntax")
 local builtin = require("imselect.inspector.builtin.latex")
 local in_text = builtin.in_text
-local options = { filename_ascii = false }
+local options = {
+	filename_ascii = false,
+	node_rules = {
+		inline_formula = "inherit",
+		displayed_equation = "text",
+		text_mode = "ascii",
+	},
+	command_args = {
+		["\\mycode"] = { "ascii" },
+		["\\mytext"] = { "text" },
+		["\\myinherit"] = { "inherit" },
+		["\\url"] = { "text" },
+	},
+}
 imselect.setup({ driver = false, inspectors = { language = { latex = options } } })
 assert(builtin.in_text == in_text, "setup configures the existing classifier without creating a new function")
 options.filename_ascii = true -- Changing the caller's table must not change the configured inspector.
+options.node_rules.text_mode = "text"
+options.command_args["\\mycode"][1] = "text"
+check({ [[$x$]] }, 1, "x", true, "inherit removes an inline formula's default ASCII rule")
+check({ [=[\[x\]]=] }, 1, "x", true, "a node rule can select text")
+check({ [[\text{word}]] }, 1, "word", false, "an ASCII node rule is copied from user options")
+check({ [[\mycode{value}]] }, 1, "value", false, "custom command signatures are copied from user options")
+check({ [[\ensuremath{\mytext{word}}]] }, 1, "word", true, "custom text arguments override outer math")
+check({ [[\ensuremath{\myinherit{word}}]] }, 1, "word", false, "custom arguments can inherit the outer math role")
+check({ [[\url{word}]] }, 1, "word", true, "a user signature replaces the built-in command signature")
 check({ [[\input{}]] }, 1, "}", true, "empty filename recovery respects the configured input policy")
 check({ [[\input{]] }, 1, "", true, "unfinished filename recovery respects the configured input policy")
 check({ [[\import{dir/}{} tail]] }, 1, "} tail", true, "empty imported filenames respect the configured input policy")

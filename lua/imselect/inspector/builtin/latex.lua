@@ -383,6 +383,8 @@ end
 
 ---@class Imselect.LatexOptions
 ---@field filename_ascii? boolean Default true; false restores input for filenames and directories.
+---@field node_rules? table<string, Imselect.LatexRole> Node classifications; inherit removes the default rule.
+---@field command_args? table<string, table<integer, Imselect.LatexRole>> Complete replacement signatures by command.
 
 --- Configure the shared built-in classifier.
 ---@param opts Imselect.LatexOptions
@@ -423,6 +425,7 @@ function M.setup(opts)
 		curly_group_path_list = file_role,
 		curly_group_glob_pattern = file_role,
 	}
+	node_rules = vim.tbl_extend("force", node_rules, opts.node_rules or {})
 	-- [0] classifies optional arguments; [1..n] classify required arguments.
 	local file_arg, import_args = { file_role }, { file_role, file_role }
 	local text_arg, ascii_arg = { "text" }, { "ascii" }
@@ -515,6 +518,9 @@ function M.setup(opts)
 		["\\colorbox"] = { "ascii", "text" },
 		["\\fcolorbox"] = { "ascii", "ascii", "text" },
 	}
+	for command, signature in pairs(opts.command_args or {}) do
+		command_args[command] = vim.deepcopy(signature)
+	end
 	max_args = 0
 	for _, roles in pairs(command_args) do
 		max_args = math.max(max_args, #roles)

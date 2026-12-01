@@ -88,6 +88,41 @@ generic built-in global inspector; language registrations remain unchanged.
 Unregistering a language does not reset that module's options, but global does not
 select its classifier again.
 
+Node classifications and command argument signatures can be customized:
+
+```lua
+require("imselect").setup({
+    inspectors = {
+        language = {
+            latex = {
+                node_rules = {
+                    inline_formula = "inherit",
+                    text_mode = "ascii",
+                },
+                command_args = {
+                    ["\\mycommand"] = { "ascii", "text" },
+                    ["\\myreference"] = { [0] = "text", "ascii" },
+                },
+            },
+        },
+    },
+})
+```
+
+`node_rules` maps Tree-sitter node types to `"text"`, `"ascii"` or `"inherit"`.
+Entries override the built-in node table; `"inherit"` cancels a node's default rule
+and continues to its ancestors, without needing to express a nil table value.
+Command arguments, key/value handling and environment body rules take precedence
+at the same node; nested nodes still run first. Rules apply to the active LaTeX
+tree, not an injected language selected by a different inspector.
+
+`command_args` replaces the whole signature for each supplied command, preserving
+other commands. Keys include the leading backslash. `[0]` describes optional
+arguments and `[1..n]` describe required arguments, using the same three roles.
+An argument with `"inherit"` skips its own default classification and continues
+outward. Both maps are copied during setup; subsequent changes to the caller's
+tables do not change the configured inspector.
+
 The file's outer context defaults to ASCII if a parsed `\documentclass` appears
 among the first eight non-comment named root children. Line and block comments
 are skipped without consuming this allowance. Otherwise it defaults to prose.
@@ -312,6 +347,37 @@ Setup 更新 LaTeX 模块的共享配置，直接调用 `in_text` 和 LaTeX 注�
 运行时的 `set_inspector` 只接受函数或 nil；移除语言覆盖后使用 global，
 移除 global 覆盖则恢复内置通用 global inspector，language 注册保持不变。
 移除 language 不重置模块选项，但 global 不会重新选择该语言的分类函数。
+
+可通过选项覆盖节点分类和命令参数签名：
+
+```lua
+require("imselect").setup({
+    inspectors = {
+        language = {
+            latex = {
+                node_rules = {
+                    inline_formula = "inherit",
+                    text_mode = "ascii",
+                },
+                command_args = {
+                    ["\\mycommand"] = { "ascii", "text" },
+                    ["\\myreference"] = { [0] = "text", "ascii" },
+                },
+            },
+        },
+    },
+})
+```
+
+`node_rules` 按 Tree-sitter 节点类型覆盖内置节点表，值为 `"text"`、`"ascii"` 或 `"inherit"`。
+其中 `"inherit"` 取消该节点的默认规则，继续查询祖先，不必尝试在配置表中传入 nil。
+同一节点的命令参数、键值和环境正文规则优先于节点表，内层节点仍优先判断。
+规则作用于选中的 LaTeX 树，不影响由其他 inspector 处理的注入语言。
+
+`command_args` 按命令替换完整签名，其他命令保持默认；键名包含开头的反斜杠。
+`[0]` 表示可选参数，`[1..n]` 表示必选参数，使用相同的三种分类。
+参数的 `"inherit"` 跳过自身默认分类，继续查询外层。两张配置表均在 setup 时复制，
+之后修改用户原表不影响已生效的 inspector。
 
 文件外层默认值由 `\documentclass` 决定：检查前 8 个非注释具名根节点，行注释和块注释
 不占名额；找到时默认 ASCII，否则默认文字。class 前已有 8 个非注释节点时会按片段处理，
