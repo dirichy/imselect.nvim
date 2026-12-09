@@ -4,6 +4,10 @@ local M = { ascii_state = false }
 local dbus, connection
 
 M.setup = util.once(function()
+	-- A direct connection authenticates as root; use the original user's CLI instead.
+	if util.sudo_uid() then
+		return require("imselect.driver.fcitx").setup()
+	end
 	if ffi.os ~= "Linux" then
 		error("imselect: fcitx_dbus requires Linux Neovim with LuaJIT and libdbus-1")
 	end

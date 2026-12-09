@@ -42,8 +42,9 @@ Each retained file has a distinct reason / 每个文件保留的理由：
 | `inspector/run.lua` | Shared language contracts and capability reporting / 运行共用语言场景集，严格回归或能力报告 |
 | `inspector/latex_config.lua` | LaTeX options, removal, aliases and injections / LaTeX 配置、移除覆盖、别名和注入 |
 | `buffer_switch.lua` | Switching buffers/filetypes updates input and preserves buffer overrides / 切换 buffer 或 filetype 更新输入法，保留 buffer 覆盖 |
-| `restore.lua` | Overlapping requests, latest intent, manual changes and failure retry / 请求交错、最新意图、手动选择及失败重试 |
+| `restore.lua` | Overlapping requests, latest intent, manual changes and stopping on failure / 请求交错、最新意图、手动选择及出错停用 |
 | `driver_selection.lua` | Selecting a usable driver and respecting user overrides / 选择可用驱动并尊重用户配置 |
+| `sudo.lua` | Running Fcitx as the original sudo user and D-Bus fallback / Fcitx 以 sudo 原用户身份运行及 D-Bus 驱动回退 |
 | `inspector/setup.lua` | Setup scopes, shared runtime registrations and legacy warnings / Setup 作用域、共享运行时注册与旧配置警告 |
 | `inspector/registry.lua` | Language/injection overrides, parser-free aliases, removal and buffer closure collection / 语言与注入覆盖、无 parser 的别名选择、移除和 buffer 闭包回收 |
 | `restore_slow.lua` | Slow asynchronous driver with random delays and dense intent changes / 慢速异步假驱动、随机延迟与密集意图变化 |

@@ -142,6 +142,8 @@ require("imselect").setup({
 
 省略 `driver` 即可使用自动检测。
 
+Fcitx 驱动运行失败时会报告一次错误，并停用到当前 Neovim 会话结束；后续切换请求不会再调用驱动。修复输入法服务后需重启 Neovim。
+
 ### 自定义 inspector
 
 Inspector 判断 Insert 模式下的光标上下文：`true` 恢复输入法，`false` 使用 ASCII。
@@ -207,6 +209,12 @@ require("imselect").setup({
 它复用会话总线连接，省去每次调用 `fcitx5-remote` 的进程开销，保存和恢复输入法开关。
 调用同步等待回复，超时为 1 秒；不支持 Fcitx 4，也不自动参与驱动选择。
 SSH 会话应继续使用本地 Kitty watcher。
+
+使用 `sudo -E nvim` 时，`fcitx` 会通过 `sudo -u '#<SUDO_UID>'` 以原用户身份
+执行输入法命令，并传递 `DBUS_SESSION_BUS_ADDRESS` 和 `XDG_RUNTIME_DIR`。
+`fcitx_dbus` 在此情况下自动复用 `fcitx` 驱动，因此需要安装 `fcitx5-remote`
+或 `fcitx-remote`。无需绑定特定终端。请保留原用户的会话环境；
+如果原用户命令仍执行失败，驱动会报告一次错误并停用。
 
 ### macOS：Fcitx5 直接通信（实验性）
 

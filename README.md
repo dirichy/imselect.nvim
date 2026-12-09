@@ -143,6 +143,10 @@ require("imselect").setup({
 
 Omit `driver` to use automatic detection.
 
+A Fcitx driver runtime failure reports one error and disables the driver for the rest of
+the Neovim session. Later switching requests do not call it again. Restart Neovim
+after fixing the input method service.
+
 ### Custom inspectors
 
 Inspectors classify the Insert-mode cursor context: `true` restores input, `false`
@@ -212,6 +216,13 @@ is needed. It reuses a session bus connection, avoiding the process overhead of
 `fcitx5-remote`, and saves/restores the input method's active state. Calls wait
 synchronously for a reply with a one-second timeout. Fcitx 4 is unsupported;
 automatic driver selection is unchanged. Use the local Kitty watcher over SSH.
+
+With `sudo -E nvim`, `fcitx` runs IME commands as the original user through
+`sudo -u '#<SUDO_UID>'`, preserving `DBUS_SESSION_BUS_ADDRESS` and `XDG_RUNTIME_DIR`.
+`fcitx_dbus` delegates to `fcitx` in this case, requiring `fcitx5-remote` or
+`fcitx-remote`. This works independently of the terminal. Preserve the original
+user's session environment; if the command still fails, the driver reports one
+error and disables itself.
 
 ### macOS: direct Fcitx5 communication (experimental)
 

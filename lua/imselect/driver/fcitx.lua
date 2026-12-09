@@ -13,17 +13,29 @@ function M.find_command()
 end
 
 M.setup = util.once(function()
-	fcitx_remote = M.find_command()
+	fcitx_remote = { M.find_command() }
+	local uid = util.sudo_uid()
+	if uid then
+		fcitx_remote = {
+			util.find_executable({ "sudo" }),
+			"-n",
+			"-u",
+			"#" .. uid,
+			"--preserve-env=DBUS_SESSION_BUS_ADDRESS,XDG_RUNTIME_DIR",
+			"--",
+			fcitx_remote[1],
+		}
+	end
 	return M
 end)
 function M.set_state(state, done)
-	util.run({ fcitx_remote, state and "-o" or "-c" }, function(_, err)
+	util.run(vim.list_extend(vim.list_slice(fcitx_remote), { state and "-o" or "-c" }), function(_, err)
 		done(err)
 	end)
 end
 
 function M.get_state(done)
-	util.run({ fcitx_remote }, function(output, err)
+	util.run(fcitx_remote, function(output, err)
 		if output == nil then
 			return done(nil, err)
 		end

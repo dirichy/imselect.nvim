@@ -238,7 +238,9 @@ The shared helper serializes complete query/save/switch and restore operations, 
 only the latest pending intent. A restore requested during a query skips the obsolete
 ASCII write. An already started write finishes before the next operation begins.
 Repeated ASCII requests recheck manual changes; a successful restore clears saved state,
-while failures report an error and retain it for a later request. There is no automatic retry.
+while the first failure reports an error, discards pending requests, and disables the
+driver for the rest of the Neovim session. Later requests are ignored; restart Neovim
+after fixing the input method service.
 The command drivers (`fcitx`, `macism`, `im_select`) do not wait for child processes.
 The native FFI drivers (`fcitx_dbus`, `fcitx_macos_direct`, `winime`) use the same callback
 contract but still block inside their native calls. Scheduling a synchronous call would
@@ -250,6 +252,10 @@ callback/synchronous overload of `util.run` has also been removed.
 Built-in `neovide`, `kitty`, and `wsl_winime` drivers provide `temp_ascii`/`restore` directly. Neovide disables/re-enables IME input without saving the gate state; Kitty delegates temporary switching and restoration to its external controller. WSL delegates state ownership to a persistent PowerShell worker, including IME open status and conversion mode; its asynchronous transport serializes requests and keeps only the latest pending intent. The `fcitx`, `fcitx_dbus`, `fcitx_macos_direct`, `macism`, `im_select`, and `winime` drivers use the shared state restoration mechanism.
 
 The Linux `fcitx_dbus` driver uses LuaJIT FFI and a private libdbus session connection.
+When Neovim runs as root with a non-root `SUDO_UID`, it delegates to `fcitx` instead.
+That driver prefixes commands with non-interactive `sudo -u '#<SUDO_UID>'` and
+preserves the session bus address and runtime directory. This keeps D-Bus authentication
+under the original user's identity without changing Neovim's credentials or adding a worker.
 It calls Fcitx 5 Controller1 `State`/`Activate`/`Deactivate`, matching `fcitx5-remote`.
 The driver owns connection cleanup and reconnects after a bus disconnect on the next call;
 Fcitx restarts use the same well-known service name. Errors complete through the callback;
@@ -477,8 +483,8 @@ inspector 目前不重建参数归属。
 
 公共恢复层串行执行完整的查询／保存／切换和恢复操作，执行期间只保留最新待处理意图。
 查询期间收到恢复请求时跳过过期的 ASCII 写入；已开始的写入会先完成，再执行下一操作。
-重复 ASCII 请求会重新检查手动选择；恢复成功后清除保存状态，失败则报告错误并保留状态，
-供后续请求重试，不自动重试。
+重复 ASCII 请求会重新检查手动选择；恢复成功后清除保存状态。第一次失败会报告错误、
+丢弃待处理请求并停用驱动，后续请求会被忽略；修复输入法服务后需重启 Neovim。
 命令型驱动（`fcitx`、`macism`、`im_select`）不等待子进程完成；
 原生 FFI 驱动（`fcitx_dbus`、`fcitx_macos_direct`、`winime`）使用相同回调接口，
 但底层原生调用仍会阻塞。通过调度执行同步调用不能消除这种阻塞。
@@ -488,9 +494,13 @@ inspector 目前不重建参数归属。
 
 内置的 `neovide`、`kitty` 和 `wsl_winime` 驱动直接提供 `temp_ascii`/`restore`。Neovide 关闭／重新允许 IME 输入，不保存开关状态；Kitty 将临时切换与恢复交给外部控制器。WSL 由常驻 PowerShell 进程保存 IME 开关和转换状态，异步传输串行处理请求，只保留最新的待处理意图。`fcitx`、`fcitx_dbus`、`fcitx_macos_direct`、`macism`、`im_select` 和 `winime` 驱动使用公共状态恢复机制。
 
+以 root 身份运行且存在非 root 的 `SUDO_UID` 时，`fcitx_dbus` 复用 `fcitx` 驱动，
+通过非交互的 `sudo -u '#<SUDO_UID>'` 以原用户身份执行命令，传递会话总线地址和
+runtime 目录，不修改 Neovim 身份，也不引入常驻辅助进程。
+
 Linux `fcitx_dbus` 驱动通过 LuaJIT FFI 复用私有 libdbus 会话连接，调用 Fcitx 5
 Controller1 的 `State`／`Activate`／`Deactivate`，与 `fcitx5-remote` 语义一致。
-连接由驱动清理；总线断开后在下次调用时重连，Fcitx 重启通过固定服务名重新定位。
+连接由驱动清理；总线断开后会在下一次调用时尝试重连，操作失败则停用，Fcitx 重启通过固定服务名重新定位。
 错误通过回调报告；底层同步调用等待回复的超时为 1000 ms，目前没有接入事件循环或缓存状态。
 
 实验性 `fcitx_macos_direct` 驱动保留 macOS wrapper 的语义：Carbon 检查系统输入源 ID 是否以

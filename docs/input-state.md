@@ -78,7 +78,7 @@ Insert 包含 `ic`（补全）和 `ix`（CTRL-X）等子模式，按 mode 的 `i
 驱动的重复 ASCII 请求会查询实际状态：若仍是 ASCII，保留原恢复缓存；若已手切
 为非 ASCII，更新恢复缓存后临时切回 ASCII。这里不监听每次系统输入法切换。
 恢复前同样查询实际状态：已有非 ASCII 输入时保留用户当前选择，不用旧缓存覆盖；
-仍为 ASCII 时才写回保存的状态。查询失败保留恢复缓存，供后续重试。
+仍为 ASCII 时才写回保存的状态。查询或写入失败时报告一次错误，丢弃待处理请求，并停用驱动直到 Neovim 重启。
 
 The core caches whether the mode requires ASCII separately from the combined
 requirement. Insert delegates cursor classification to the first registered inspector
@@ -104,7 +104,7 @@ choice updates that cache before temporarily selecting ASCII again. This does no
 listen to every system input-method change.
 Restoration also queries the actual state first: a current non-ASCII choice is
 preserved instead of being overwritten by the old cache. Only an ASCII state
-needs the saved state written back. Failed queries retain the cache for retry.
+needs the saved state written back. A failed query or write reports one error, discards pending requests, and disables the driver until Neovim restarts.
 
 ## 语法分类 / Syntax classification
 

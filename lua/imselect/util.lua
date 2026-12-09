@@ -3,6 +3,14 @@ function M.is_ssh()
 	return vim.env.SSH_TTY or vim.env.SSH_CONNECTION or vim.env.SSH_CLIENT
 end
 
+---@return string? Original non-root UID when Neovim was started through sudo.
+function M.sudo_uid()
+	local uid = vim.env.SUDO_UID
+	if uid and uid:match("^%d+$") and tonumber(uid) ~= 0 and vim.uv.getuid() == 0 then
+		return uid
+	end
+end
+
 ---@param candidates string[] Command names or paths, in preference order.
 ---@return string
 function M.find_executable(candidates)
@@ -63,12 +71,14 @@ function M.with_restore(driver)
 	end
 
 	local saved_state, pending
-	local busy = false
+	local busy, stopped = false, false
 	local flush
 	local function finish(err)
 		busy = false
 		if err then
-			vim.notify(tostring(err), vim.log.levels.ERROR)
+			stopped, pending = true, nil
+			vim.notify("imselect: driver disabled for this session: " .. tostring(err), vim.log.levels.ERROR)
+			return
 		end
 		flush()
 	end
@@ -120,10 +130,16 @@ function M.with_restore(driver)
 	end
 
 	driver.temp_ascii = function()
+		if stopped then
+			return
+		end
 		pending = "temp_ascii"
 		flush()
 	end
 	driver.restore = function()
+		if stopped then
+			return
+		end
 		pending = "restore"
 		flush()
 	end

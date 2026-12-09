@@ -68,19 +68,11 @@ complete()
 complete()
 assert(not outstanding and state == "ascii")
 
--- A manual choice becomes the next restore target; failed writes preserve it.
+-- A manual choice becomes the next restore target.
 state = "manual-input"
 driver.temp_ascii()
 complete()
-complete("set failed")
-assert(not outstanding and state == "manual-input")
-driver.temp_ascii()
 complete()
-complete()
-driver.restore()
-complete()
-complete("restore failed")
-assert(state == "ascii")
 driver.restore()
 complete()
 complete()
@@ -96,18 +88,6 @@ driver.restore()
 complete()
 complete()
 assert(not outstanding and state == "new-manual-input")
-
--- Failed queries release the queue and cannot erase a previously saved state.
-driver.temp_ascii()
-complete()
-complete()
-driver.temp_ascii()
-driver.restore()
-complete("query failed")
-complete()
-complete()
-assert(not outstanding and state == "new-manual-input")
-assert(vim.deep_equal(messages, { "set failed", "restore failed", "query failed" }))
 
 -- Restoring must not overwrite a manual input choice with a saved ASCII state.
 state = "ascii"
@@ -127,18 +107,65 @@ driver.restore()
 complete()
 assert(not outstanding and state == "manual-Japanese")
 
--- A failed restore query leaves the saved state available for a retry.
-driver.temp_ascii()
-complete()
-complete()
-driver.restore()
-complete("restore query failed")
-assert(not outstanding and state == "ascii")
-driver.restore()
-complete()
-complete()
-assert(not outstanding and state == "manual-Japanese")
-assert(vim.deep_equal(messages, { "set failed", "restore failed", "query failed", "restore query failed" }))
+assert(#messages == 0)
+
+-- Query and write failures stop the driver, discard queued requests, and notify once.
+for _, failure in ipairs({ "query", "missing state", "set", "restore query", "restore set" }) do
+	local callback, setting
+	local input = true
+	local failed_driver = util.with_restore({
+		ascii_state = false,
+		get_state = function(done)
+			assert(not callback)
+			callback, setting = done, false
+		end,
+		set_state = function(value, done)
+			assert(not callback)
+			input = value
+			callback, setting = done, true
+		end,
+	})
+	local function finish(err)
+		local done = assert(callback)
+		callback = nil
+		if setting then
+			done(err)
+		elseif err then
+			done(nil, err)
+		else
+			done(input)
+		end
+	end
+	failed_driver.temp_ascii()
+	if failure == "set" or failure:find("restore", 1, true) then
+		finish()
+	end
+	if failure:find("restore", 1, true) then
+		finish()
+		failed_driver.restore()
+		if failure == "restore set" then
+			finish()
+		end
+	end
+	-- Both intents queue behind the operation that will fail.
+	failed_driver.temp_ascii()
+	failed_driver.restore()
+	local before = #messages
+	if failure == "missing state" then
+		local done = callback
+		callback = nil
+		done(nil)
+	else
+		finish("connection failed")
+	end
+	assert(not callback, failure .. ": queued requests must be discarded")
+	for _ = 1, 3 do
+		failed_driver.temp_ascii()
+		failed_driver.restore()
+	end
+	assert(not callback, failure .. ": disabled driver must not be called again")
+	assert(#messages == before + 1 and messages[#messages]:find("driver disabled", 1, true))
+end
 
 -- Immediate callbacks and false states are valid too.
 local active = true
